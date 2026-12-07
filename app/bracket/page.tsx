@@ -214,12 +214,13 @@ function ChampionBox({ name }: { name: string | null }) {
         style={{ background: 'radial-gradient(circle at 50% 0%,rgba(255,215,0,0.16) 0%,transparent 70%)' }}
       />
       {name ? (
-        <div className="relative w-full aspect-[3/4] mb-3 rounded-lg overflow-hidden">
+        <div className="relative w-full aspect-[5/3] mb-3 rounded-lg overflow-hidden bg-black/5">
           <Image
             src="/champion-celebration.webp"
             alt="Celebración del campeón"
             fill
-            className="object-cover"
+            sizes="220px"
+            className="object-contain"
           />
         </div>
       ) : (
