@@ -216,7 +216,7 @@ function ChampionBox({ name }: { name: string | null }) {
       {name ? (
         <div className="relative w-full aspect-[3/4] mb-3 rounded-lg overflow-hidden">
           <Image
-            src="/champion-celebration.jpg"
+            src="/champion-celebration.webp"
             alt="Celebración del campeón"
             fill
             className="object-cover"
