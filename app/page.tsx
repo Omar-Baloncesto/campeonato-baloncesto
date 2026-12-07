@@ -11,6 +11,7 @@ import { TEAMS, firstHexInRow, getTeamPhotoUrl } from './lib/constants';
 import LoadingState, { ErrorState } from './components/LoadingState';
 import DataFreshness from './components/DataFreshness';
 import ExportButton from './components/ExportButton';
+import ChampionHero from './components/ChampionHero';
 import { buildFilename } from './lib/export';
 import { exportEquiposPdf } from './lib/export-pdf';
 
@@ -197,6 +198,7 @@ export default function Dashboard() {
 
   return (
     <div className="animate-fade-in">
+      <ChampionHero />
       {/* Stats bar with icons */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-bg-darkest border-b border-border-light">
         {stats.map((s, i) => (
