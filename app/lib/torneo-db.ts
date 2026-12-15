@@ -1,0 +1,51 @@
+import 'server-only';
+
+export const sport = 'baloncesto';
+export const connected = Boolean(process.env.TORNEO_SUPABASE_URL);
+export type Section = {name:string; version:number; rows:string[][]};
+export type Book = Record<string,string[][]>;
+export type State = {sport:string; digest:string; sections:Section[]};
+
+export async function rpc<T>(name:string, args:Record<string,unknown>):Promise<T> {
+  const base = process.env.TORNEO_SUPABASE_URL;
+  const key = process.env.TORNEO_SUPABASE_SECRET;
+  if (!base || !key) throw Error('Falta la conexión a Supabase');
+  const headers:Record<string,string> = {'Content-Type':'application/json', apikey:key};
+  if(key.startsWith('eyJ')) headers.Authorization = 'Bearer '+key;
+  const response = await fetch(base.replace(/\/$/,'')+'/rest/v1/rpc/torneo_'+name, {
+    method:'POST', headers, body: JSON.stringify(args),cache:'no-store',signal:AbortSignal.timeout(12000)
+  });
+  if (!response.ok) {
+    const detail = await response.json().catch(()=>null);
+    if(detail?.code === '40001') throw Error('version_conflict');
+    throw Error('Supabase no respondió correctamente ('+response.status+')');
+  }
+  const text = await response.text();
+  return JSON.parse(text || 'null') as T;
+}
+
+export async function readState(seccion:string|null=null):Promise<State> {
+  const data=await rpc<State>('leer',{deporte:sport,seccion});
+  if (data?.sport !== sport || !Array.isArray(data.sections)) throw Error('Proyecto de campeonato incorrecto o vacío');
+  return data;
+}
+
+export async function rowsFor(name:string, range?:string):Promise<string[][]> {
+  const rows=(await readState(name)).sections[0].rows;
+  if(!range) return rows;
+  const m=/^([A-Z]+)(\d+)?(?::([A-Z]+)(\d+)?)?$/.exec(range.toUpperCase());
+  if(!m) throw Error('Rango no admitido');
+  const col=(v:string)=>Array.from(v).reduce((n,c)=>n*26+c.charCodeAt(0)-64,0);
+  const start=Number(m[2]||1)-1, end=m[3]?Number(m[4]||rows.length):start+1;
+  return rows.slice(start,end).map(r=>r.slice(col(m[1])-1,col(m[3]||m[1])));
+}
+
+export async function commit(before:State, next:Book) {
+  const cambios:Book={};
+  const versiones:Record<string,number>={};
+  for (const s of before.sections) {
+    versiones[s.name]=s.version;
+    if (JSON.stringify(s.rows)!==JSON.stringify(next[s.name])) cambios[s.name]=next[s.name];
+  }
+  return rpc<number>('guardar',{deporte:sport,cambios,versiones});
+}

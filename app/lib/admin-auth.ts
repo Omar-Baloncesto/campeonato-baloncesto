@@ -5,14 +5,20 @@ function adminTokenFor(password: string): string {
   return crypto.createHash('sha256').update(`${salt}:${password}`).digest('hex');
 }
 
+function visitPassword(){
+  if(!process.env.TORNEO_SUPABASE_URL)return process.env.ADMIN_PASSWORD;
+  const secret=process.env.TORNEO_ADMIN_PASSWORD;
+  return secret && secret.length>=16 ? secret : undefined;
+}
+
 export function expectedAdminToken(): string | null {
-  const pwd = process.env.ADMIN_PASSWORD;
+  const pwd = visitPassword();
   if (!pwd) return null;
   return adminTokenFor(pwd);
 }
 
 export function verifyPassword(submitted: string): boolean {
-  const pwd = process.env.ADMIN_PASSWORD;
+  const pwd = visitPassword();
   if (!pwd || !submitted) return false;
   const a = Buffer.from(adminTokenFor(pwd));
   const b = Buffer.from(adminTokenFor(submitted));

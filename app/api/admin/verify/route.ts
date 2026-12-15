@@ -12,7 +12,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: 'bad_request' }, { status: 400 });
   }
 
-  if (!process.env.ADMIN_PASSWORD) {
+  if (!expectedAdminToken()) {
     return NextResponse.json(
       { success: false, error: 'admin_password_not_configured' },
       { status: 500 },

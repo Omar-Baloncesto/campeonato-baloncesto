@@ -24,33 +24,10 @@ import { exportTableXlsx } from '../lib/export-excel';
 //   AH (33)    = Suma P3      (green)
 //   AI (34)    = Subtotal     (brick/orange)
 
-const SPREADSHEET_ID = '1JF2vVbrnMYTMC3WrOVVv-vkTICBxh06S0t-40cyPIo0';
-
-async function fetchSheetRows(sheet: string, range: string): Promise<string[][]> {
-  const url =
-    `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq` +
-    `?sheet=${encodeURIComponent(sheet)}&range=${encodeURIComponent(range)}&tqx=out:json&headers=0`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const text = await res.text();
-  const match = text.match(/google\.visualization\.Query\.setResponse\((\{[\s\S]*\})\)/);
-  if (!match) throw new Error('Formato de respuesta inesperado');
-  const payload = JSON.parse(match[1]) as {
-    status: string;
-    table: { cols: unknown[]; rows: Array<{ c: Array<{ v: unknown } | null> | null } | null> };
-  };
-  if (payload.status !== 'ok') throw new Error(`Estado: ${payload.status}`);
-  const { cols, rows } = payload.table;
-  const numCols = cols.length;
-  return rows.map(row => {
-    const cells: string[] = new Array(numCols).fill('');
-    if (row?.c) {
-      row.c.forEach((cell, i) => {
-        if (cell?.v != null) cells[i] = String(cell.v);
-      });
-    }
-    return cells;
-  });
+async function fetchSheetRows(sheet:string, range:string):Promise<string[][]> {
+  const response = await fetch('/api/sheets?' + new URLSearchParams({sheet,range}));
+  if (!response.ok) throw Error('No se pudieron leer los datos');
+  return (await response.json()).data;
 }
 
 const FECHAS_LABELS = ['F1','F2','F3','F4','F5','F6','F7','F8','F9','F10'];

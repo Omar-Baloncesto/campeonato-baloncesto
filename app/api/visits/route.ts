@@ -1,3 +1,4 @@
+import { connected, rowsFor, rpc } from '../../lib/torneo-db';
 import { NextResponse } from 'next/server';
 import { recordVisit, readVisitRows } from '../../lib/sheets';
 import { verifyToken } from '../../lib/admin-auth';
@@ -5,10 +6,7 @@ import { verifyToken } from '../../lib/admin-auth';
 export const dynamic = 'force-dynamic';
 
 function todayISO(): string {
-  const d = new Date();
-  const tz = d.getTimezoneOffset();
-  const local = new Date(d.getTime() - tz * 60_000);
-  return local.toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Bogota'}).format(new Date());
 }
 
 export async function POST(request: Request) {
@@ -16,6 +14,10 @@ export async function POST(request: Request) {
   const ref = (request.headers.get('referer') || '').slice(0, 200);
   const date = todayISO();
 
+  if (connected) {
+    await rpc('visita',{dia:date,navegador:ua,procedencia:ref.split(/[?#]/)[0]});
+    return NextResponse.json({success:true});
+  }
   const result = await recordVisit(date, ua, ref);
   if (!result.ok) {
     return NextResponse.json({ success: false, error: result.error }, { status: 200 });
@@ -30,7 +32,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ success: false, error: 'unauthorized' }, { status: 401 });
   }
 
-  const rows = await readVisitRows();
+  const rows = connected ? await rowsFor('Visitas') : await readVisitRows();
   const dataRows = rows.length > 0 && rows[0][0]?.toLowerCase().includes('timestamp')
     ? rows.slice(1)
     : rows;
@@ -44,12 +46,17 @@ export async function GET(request: Request) {
     if (!firstDate || date < firstDate) firstDate = date;
   }
 
+  const extra = connected ? await rpc<Record<string,number>>('conteo',{}) : {};
+  for (const [day,count] of Object.entries(extra)) {
+    byDay[day]=(byDay[day]||0)+count;
+    if (!firstDate || day<firstDate) firstDate=day;
+  }
   const today = todayISO();
 
   return NextResponse.json({
     success: true,
     today: byDay[today] || 0,
-    total: dataRows.length,
+    total: Object.values(byDay).reduce((a,b)=>a+b,0),
     byDay,
     firstDate,
   });

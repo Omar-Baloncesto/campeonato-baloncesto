@@ -74,6 +74,7 @@ export default function RootLayout({
               {children}
             </main>
             <footer className="py-5 text-center border-t border-border-subtle">
+          {process.env.TORNEO_SUPABASE_URL && <a href="/gestion" className="inline-block text-sm font-semibold mb-3 underline">Administrar campeonato</a>}
               <div className="text-[11px] text-text-muted/60 tracking-[0.25em] uppercase flex items-center justify-center gap-4">
                 <span>Campeonato · Baloncesto · Cucuta 2026</span>
                 <a

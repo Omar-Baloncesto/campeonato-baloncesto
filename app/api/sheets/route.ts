@@ -1,3 +1,4 @@
+import { connected, rowsFor } from '../../lib/torneo-db';
 import { NextResponse } from 'next/server';
 import https from 'https';
 
@@ -53,6 +54,12 @@ export async function GET(request: Request) {
     const sheet = searchParams.get('sheet') || 'EQUIPOS';
     const range = searchParams.get('range') || 'A:Z';
 
+    const permitidas = ['EQUIPOS','JUGADORES','FIXTURE','ListaEquipos','EstadisticasJugadores',
+      'AsistenciasJugadores','TablaPosiciones','PuntosJugadores','EquiposEmpatados'];
+    if (!permitidas.includes(sheet) || !/^[A-Z]{1,2}\d{0,4}(:[A-Z]{1,2}\d{0,4})?$/.test(range)) {
+      return NextResponse.json({success:false,error:'Consulta no autorizada'}, {status:400});
+    }
+    if (connected) return NextResponse.json({success:true,data:await rowsFor(sheet,range)});
     const url = `https://sheets.googleapis.com/v4/spreadsheets/${SPREADSHEET_ID}/values/${encodeURIComponent(sheet)}!${range}?key=${API_KEY}`;
 
     const agent = getAgent();
@@ -81,7 +88,7 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     return NextResponse.json(
-      { success: false, error: 'Error al leer Google Sheets' },
+      { success: false, error: 'No se pudieron leer los datos' },
       { status: 500 }
     );
   }
