@@ -1,4 +1,5 @@
 import 'server-only';
+import {queryTorneo} from './gestor-pg';
 
 export const sport = 'baloncesto';
 export const connected = Boolean(process.env.TORNEO_SUPABASE_URL);
@@ -7,6 +8,7 @@ export type Book = Record<string,string[][]>;
 export type State = {sport:string; digest:string; sections:Section[]};
 
 export async function rpc<T>(name:string, args:Record<string,unknown>):Promise<T> {
+  if(process.env.TORNEO_DB_PASSWORD || process.env.TORNEO_POOLER_HOST) return queryTorneo<T>(name,args);
   const base = process.env.TORNEO_SUPABASE_URL;
   const key = process.env.TORNEO_SUPABASE_SECRET;
   if (!base || !key) throw Error('Falta la conexión a Supabase');
