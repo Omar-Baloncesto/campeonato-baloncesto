@@ -218,8 +218,7 @@ export default function AdminPage() {
         </div>
         {stats.total === 0 && (
           <div className="text-center text-text-muted text-xs mt-4">
-            Aún no hay visitas registradas. Verifica que la hoja <code className="text-gold">Visitas</code> exista
-            y que <code className="text-gold">GOOGLE_SERVICE_ACCOUNT_JSON</code> esté configurado.
+            Todavía no hay visitas registradas.
           </div>
         )}
       </div>
