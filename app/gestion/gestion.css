@@ -33,5 +33,18 @@
 .mg-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:16px;max-height:55vh;overflow:auto;padding:6px;margin:18px 0}
 .management .mg-delete,.management [role=alert]{color:#f57373}
 .management .mg-delete{margin-right:auto}
+.mg-card{display:grid;gap:14px;margin:20px 0;min-width:0;grid-template-columns:minmax(0,1fr)}
+.mg-card select{display:block;color:var(--m-text);background:var(--m-panel);border:1px solid var(--m-line);padding:12px;width:100%;border-radius:9px;margin-top:6px;font-size:15px}
+.mg-sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:16px}
+.mg-sides fieldset{min-width:0;border:1px solid var(--m-line);padding:12px;border-radius:10px}
+.mg-sides legend{color:var(--m-accent);font-weight:800;padding:0 6px}
+.mg-sides .mg-top{margin:12px 0}
+.mg-periods{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.mg-periods input{padding:6px;text-align:center}
+.mg-athlete{display:grid;grid-template-columns:1fr auto repeat(3,34px);gap:4px;align-items:center;border-top:1px solid var(--m-line);padding:6px 0}
+.mg-athlete label{display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+.mg-athlete input{accent-color:var(--m-accent);width:17px;min-height:17px;flex-shrink:0;margin:0}
+.mg-sides .mg-athlete button{padding:4px;min-height:36px}
+.mg-athlete b{margin-right:5px}
 .management [role=alert],.management [role=status]{margin:12px 0;padding:10px 14px;border-left:3px solid currentColor}
 @media(max-width:820px){.mg-layout{grid-template-columns:minmax(0,1fr);gap:14px}.mg-layout aside{flex-direction:row;overflow:auto}.mg-layout aside button{white-space:nowrap}.mg-layout section,.management dialog{padding:14px}.management button{font-size:13px;padding:9px}.mg-fields{max-height:48vh}}

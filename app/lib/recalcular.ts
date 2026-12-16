@@ -1,4 +1,5 @@
 import {change,numbers,rename,type Book,type Edit} from './gestion-model';
+import {procesar,type Planilla} from './planilla';
 
 const sum=(row:string[],from:number,end:number)=>row.slice(from,end).reduce((a,x)=>a+(Number(x)||0),0);
 const place=['PRIMERO','SEGUNDO','TERCERO','CUARTO','QUINTO','SEXTO','SÉPTIMO','OCTAVO'];
@@ -37,7 +38,7 @@ export function positions(book:Book){
     if(tie.length)tie.push([]);
     tie.push(book.EquiposEmpatados[0]||['EQUIPOS','PJ','PG','PP','PUNTOS ANOTADOS','PUNTOS RECIBIDOS','DIFERENCIA','ORDEN DESEMPATE']);
     group.forEach((t,i)=>tie.push([...display(index(t)),(i+1)+'°'+(i===0?' (Mejor)':'')]));
-    tie.push(['Criterio aplicado: victorias, diferencia y anotaciones entre empatados. Luego diferencia y anotaciones generales.'],
+    tie.push([new Set(head.map(t=>t.w)).size===head.length?'Criterio FIBA aplicado: PG directo entre los empatados':'Criterio FIBA aplicado: victorias, diferencia y anotaciones entre empatados. Luego diferencia y anotaciones generales.'],
       ['Equipos empatados en '+points+' puntos de clasificación']);
   }
   book.EquiposEmpatados=tie.length?tie:[book.EquiposEmpatados[0]];
@@ -92,7 +93,10 @@ export function stats(book:Book){
   }
 }
 
-export function apply(book:Book,edit:Edit){
+export function apply(book:Book,edit:Edit & {planilla?:Planilla}){
+  if(edit.planilla){
+    procesar(book,edit.planilla);stats(book);positions(book);return;
+  }
   const {section:s,index:i}=edit;
   const before=change(book,edit),r=book[s][i];
   if((s==='EQUIPOS'||s==='JUGADORES')&&i>0) {
@@ -108,9 +112,18 @@ export function apply(book:Book,edit:Edit){
     match[n%2?8:7]=r[11];match[9]=String((+match[7]||0)-(+match[8]||0));positions(book);
   }
   if(s==='FIXTURE'&&i>0){
+    if(before[0]&&(!r.length||r[0]!==before[0]||r[2]!==before[2]||r[4]!==before[4]||r[1]!==before[1])&&(before[7]||before[8]))throw Error('Conserva el partido ya jugado. Corrige el marcador o la planilla.');
     if(r.length){
       numbers(r,[1,7,8]);
       if(!r[0]||!r[2]||!r[4]||r[2]===r[4])throw Error('Indica el partido y dos equipos diferentes.');
+      if(![r[2],r[4]].every(team=>book.EQUIPOS.slice(1).some(t=>t[1]===team)))throw Error('Ambos equipos deben estar registrados.');
+      if(!+r[1]||+r[1]>10)throw Error('Indica una jornada de 1 a 10.');
+      if(before[5]!==r[5]&&r[5]){
+        const [d,m,y]=r[5].split('/').map(Number);
+        const date=new Date(Date.UTC(y,m-1,d));
+        if(date.getUTCFullYear()!==y||date.getUTCMonth()!==m-1||date.getUTCDate()!==d)throw Error('Indica una fecha válida en formato día/mes/año.');
+        if((i-1)%3===0&&book.ListaEquipos[9+11*((i-1)/3)])book.ListaEquipos[9+11*((i-1)/3)][5]=String(d).padStart(2,'0')+'/'+String(m).padStart(2,'0')+'/'+y;
+      }
       if(book.FIXTURE.some((t,j)=>j!==i&&r[0]===t[0]))throw Error('El ID de partido ya existe.');
       if((r[10]||r[11])&&![r[2],r[4]].includes(r[11]))throw Error('Selecciona el equipo ausente.');
       if(!r[11]&&((!!r[7]!==!!r[8])||(+r[7]>0&&+r[7]===+r[8])))throw Error('Comprueba los dos marcadores. Un partido terminado no puede quedar empatado.');

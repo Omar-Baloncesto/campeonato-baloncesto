@@ -3,6 +3,8 @@
 import {useState,useEffect,useRef} from 'react';
 import {sport,sections,column,type Edit} from '../lib/gestion-model';
 import type {State} from '../lib/torneo-db';
+import PlanillaPartido from './PlanillaPartido';
+import type {Planilla} from '../lib/planilla';
 import './gestion.css';
 
 async function call(method='GET',body?:object) {
@@ -48,6 +50,18 @@ export default function Gestion(){
     try{await action();}catch(e){setError(message(e));}finally{setBusy(false);}
   }
   const selected=state?.sections.find(s=>s.name===section);
+  async function processMatch(planilla:Planilla,description:string){
+    setBusy(true);setInfo('');setError('');
+    try{
+      const versions=Object.fromEntries(state!.sections.map(s=>[s.name,s.version]));
+      const edit={planilla};
+      const {affected}=await call('PATCH',{edit,versions,preview:true}) as {affected:string[]};
+      if(!affected.length){setInfo('El partido ya estaba procesado.');return;}
+      if(!window.confirm(description+'\n\nSe actualizará la planilla y se reemplazarán los datos de este partido en '+affected.map(k=>sections[k].label).join(', ')+'. ¿Confirmas?'))return;
+      await call('PATCH',{edit,versions});
+      setState(await call());setInfo('Partido procesado. '+description);
+    }finally{setBusy(false);}
+  }
   const rows=selected?.rows||[];
   const meta=sections[section];
   const width=Math.max(meta.width,...rows.map(r=>r.length));
@@ -100,6 +114,7 @@ export default function Gestion(){
         <div className="mg-top"><h2>{meta.label}</h2>
           <button className="mg-main" onClick={()=>open(rows.length)}>+ Añadir registro</button>
         </div>
+        {section==='PLANILLA'&&<PlanillaPartido key={state.sections.map(t=>t.version).join('-')} book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))} busy={busy} process={processMatch}/>}
         <input aria-label="Buscar" placeholder="Buscar en esta sección" type="search" value={search}
           onChange={e=>{setSearch(e.target.value);setPage(0);}}/>
         <div className="mg-table"><table>
