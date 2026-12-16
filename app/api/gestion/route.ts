@@ -1,7 +1,9 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {revalidatePath} from 'next/cache';
 import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
-import {connected,readState,sport,commit} from '../../lib/torneo-db';
+import {connected,readState,sport,commit,rpc,type Book} from '../../lib/torneo-db';
+import {randomUUID} from 'node:crypto';
+import {start,matches,result,sync,addPlayers} from '../../lib/formato';
 import {apply} from '../../lib/recalcular';
 
 const cookie='gestion_'+sport;
@@ -44,7 +46,7 @@ export async function DELETE(req:NextRequest){
 }
 export async function GET(req:NextRequest){
   if(!authorized(req))return denied();
-  try{return json(await readState());}
+  try{const [state,archives]=await Promise.all([readState(),rpc('archivo',{})]);return json({...state,archives});}
   catch{return fail('No se pudo consultar el proyecto. Vuelve a intentarlo.',503);}
 }
 export async function PATCH(req:NextRequest){
@@ -62,7 +64,17 @@ export async function PATCH(req:NextRequest){
       if(JSON.stringify(row)===JSON.stringify(prev))return json({ok:true,affected:[]});
     }
     try{
-      apply(book,input.edit);
+      const action=input.edit.action;
+      if(action==='new')start(book,input.edit.setup,randomUUID());
+      else if(action==='restore'){
+        const copy=await rpc<Book>('recuperar',{id:input.edit.id});
+        if(!copy?.__torneo?.[0])throw Error('No se encontró el campeonato.');
+        for(const key of Object.keys(book))if(key!=='Visitas'&&copy[key])book[key]=copy[key];
+        book.__torneo[0][0]=copy.__torneo[0][0].startsWith('original')?'original-'+randomUUID():randomUUID();
+      }else if(action==='score')result(book,input.edit.result);
+      else if(action==='roster')addPlayers(book,input.edit.team,input.edit.players);
+      else apply(book,input.edit);
+      if(!action||action==='score')sync(book);
     }catch(e){
       return fail(e instanceof Error && e.constructor===Error?e.message:'Revisa los campos del registro.');
     }
@@ -71,7 +83,7 @@ export async function PATCH(req:NextRequest){
       for(let i=0;i<row.length;i++)row[i]??='';
     }
     const affected=state.sections.filter(s=>JSON.stringify(book[s.name])!==JSON.stringify(s.rows)).map(s=>s.name);
-    if(input.preview)return json({affected});
+    if(input.preview)return json({affected,matches:matches(book)});
     await commit(state,book);
     revalidatePath('/','layout');
     return json({ok:true,affected});

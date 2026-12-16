@@ -44,7 +44,7 @@ export function rename(book:Book,oldName:string,newName:string){
   if(!oldName || !newName || oldName===newName) return;
   if(!/[a-záéíóúñ]/i.test(oldName) || !/[a-záéíóúñ]/i.test(newName))throw Error("Usa un nombre completo.");
   for(const [name,rows] of Object.entries(book)){
-    if(name==='Visitas') continue;
+    if(name==='Visitas'||name==='__torneo') continue;
     for(const row of rows) for(let i=0;i<row.length;i++){
       if(row[i]===oldName)row[i]=newName;
       else if(row[i]==='Equipo: '+oldName)row[i]='Equipo: '+newName;

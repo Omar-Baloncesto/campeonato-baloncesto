@@ -19,9 +19,12 @@ export function partidoActual(book:Book){
 }
 
 export function leerPlanilla(book:Book,m:string[]):Planilla{
+  const saved=book.__torneo?.slice(1).find(r=>r[0]===m[0]);
+  if(saved)return JSON.parse(saved[1]);
   const p=book.PLANILLA;
   const actual=partidoActual(book)===m;
-  return {partido:m[0],lados:[m[2],m[4]].map(team=>{
+  const registros=book.ListaEquipos.filter(r=>r[5]&&book.EQUIPOS.slice(1).some(t=>t[1]===r[5]));
+  return {partido:m[0],lados:[m[2],m[4]].map((team,sideIndex)=>{
     const side=p[0][3]===team?0:1;
     const jugadores:string[]=[],canastas:Canasta[]=[];
     const periodos=['','','','',''];
@@ -41,6 +44,20 @@ export function leerPlanilla(book:Book,m:string[]):Planilla{
         const partial=r[28+5*side]||'';
         periodos[i]=acum&&!(i===4&&+acum===0)?String(+acum-previous):partial;
         previous+=Number(periodos[i]||0);
+      }
+    }
+    if(!actual&&(+m[7]||+m[8])){
+      const row=registros[(book.FIXTURE.indexOf(m)-1)*2+sideIndex];
+      if(row?.[5]===team)for(let i=0;i<5;i++)periodos[i]=row[6+i]||'';
+      const day=+m[1];
+      for(const p of nomina(book,team)){
+        const stats=book.EstadisticasJugadores.find(r=>r[0]===p[1]);
+        const attendance=book.AsistenciasJugadores.find(r=>r[0]===p[1]);
+        if(attendance?.[day]==='1')jugadores.push(p[3]);
+        if(stats)for(const valor of [1,2,3]){
+          const pts=Number(stats[day+(valor-1)*11]||0);
+          if(pts<=160&&pts%valor===0)for(let j=0;j<pts;j+=valor)canastas.push({numero:p[3],valor});
+        }
       }
     }
     return {jugadores,canastas,periodos};
@@ -119,4 +136,8 @@ export function procesar(book:Book,data:Planilla){
   }
   p[3][4]=m[0];
   m[9]=String(totales[0]-totales[1]);
+  if(book.__torneo){
+    book.__torneo=book.__torneo.filter((r,i)=>!i||r[0]!==m[0]);
+    book.__torneo.push([m[0],JSON.stringify(data)]);
+  }
 }

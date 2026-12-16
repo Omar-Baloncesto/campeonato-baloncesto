@@ -7,6 +7,26 @@ import ThemeToggle from './ThemeToggle';
 
 export default function Header() {
   const [compact, setCompact] = useState(false);
+  const [edition,setEdition]=useState('');
+  useEffect(()=>{
+    let last:number|undefined,active=true;
+    const check=async()=>{
+      if(document.visibilityState!=='visible')return;
+      try{
+        const response=await fetch('/api/campeonato',{cache:'no-store'});
+        if(!response.ok||!active)return;
+        const data=await response.json();
+        if(!data.title||!active)return;
+        setEdition(data.title);
+        if(last!==undefined&&last!==data.revision&&!/^\/(gestion|admin|predicciones)/.test(location.pathname))location.reload();
+        last=data.revision;
+      }catch{/* Mantener los datos visibles sin conexión. */}
+    };
+    check();
+    const interval=setInterval(check,12000);
+    document.addEventListener('visibilitychange',check);
+    return ()=>{active=false;clearInterval(interval);document.removeEventListener('visibilitychange',check);};
+  },[]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -39,11 +59,12 @@ export default function Header() {
               {APP_CONFIG.title}
             </h1>
             <p className={`text-[11px] md:text-xs text-text-muted tracking-wide transition-all duration-300 ${compact ? 'hidden' : ''}`}>
-              {APP_CONFIG.subtitle}
+              {edition||APP_CONFIG.subtitle}
             </p>
           </div>
         </Link>
 
+        <Link className="text-gold text-sm px-3 py-2 font-semibold" href="/gestion">Organizar</Link>
         <div className="hidden md:flex items-center">
           <ThemeToggle />
         </div>

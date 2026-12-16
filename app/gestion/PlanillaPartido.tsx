@@ -3,13 +3,13 @@ import {useState} from 'react';
 import type {Book} from '../lib/gestion-model';
 import {leerPlanilla,nomina,partidoActual,type Lado,type Planilla} from '../lib/planilla';
 
-type Props={book:Book;busy:boolean;process:(data:Planilla,description:string)=>Promise<void>};
+type Props={book:Book;busy:boolean;initialGame?:string;process:(data:Planilla,description:string)=>Promise<void>};
 const puntos=(team:Lado)=>team.canastas.reduce((n,c)=>n+c.valor,0);
 
-export default function PlanillaPartido({book,busy,process}:Props){
+export default function PlanillaPartido({book,busy,process,initialGame}:Props){
   const matches=book.FIXTURE.slice(1).filter(r=>r[0]&&r[2]&&r[4]);
   const current=partidoActual(book);
-  const [data,setData]=useState<Planilla|null>(null);
+  const [data,setData]=useState<Planilla|null>(()=>{const m=matches.find(r=>r[0]===initialGame);return m?leerPlanilla(book,m):null;});
   const [error,setError]=useState('');
   const game=matches.find(r=>r[0]===data?.partido);
   const update=(side:number,change:Partial<Lado>)=>{
@@ -30,13 +30,15 @@ export default function PlanillaPartido({book,busy,process}:Props){
     </label>
     {!data&&current&&<button disabled={busy} onClick={()=>setData(leerPlanilla(book,current))}>Abrir planilla actual · {current[0]}</button>}
     {data&&game&&<>
-      <p className="mg-hint">{game===current?'Cargamos las anotaciones de la planilla actual.':'Esta planilla empieza en blanco.'} Introduce los puntos de cada período. Marca a quienes jugaron y registra cada canasta en orden. Si dejas ambas nóminas sin marcar, conservarás las asistencias anteriores.</p>
+      <p className="mg-hint">{game===current||book.__torneo?.some(r=>r[0]===game[0])?'Planilla guardada.':(+game[7]||+game[8])?'Los datos históricos se reconstruyeron por jugador. El orden original de las canastas puede variar.':''} Revisa los puntos de cada período y marca a quienes jugaron. Usa + para anotar y − para quitar una canasta. Si dejas ambas nóminas sin marcar, se conservan las asistencias previas.</p>
       <div className="mg-sides">
         {data.lados.map((side,k)=>{
           const team=game[k?4:2],score=puntos(side),sum=side.periodos.reduce((n,v)=>n+Number(v),0);
           const last=side.canastas.at(-1);
           return <fieldset key={team} disabled={busy}>
             <legend>{team}</legend>
+            {!nomina(book,team).length&&<p role="alert">Vuelve al campeonato y añade jugadores en Nóminas antes de procesar el partido.</p>}
+            {side.canastas.some(c=>!side.jugadores.includes(c.numero))&&<p role="alert">Hay puntos sin asistencia para el dorsal {[...new Set(side.canastas.filter(c=>!side.jugadores.includes(c.numero)).map(c=>c.numero))].join(', ')}. Revisa la asistencia y las canastas.</p>}
             <div className="mg-periods">{side.periodos.map((v,i)=><label key={i}>{i===4?'Extra':'C'+(i+1)}
               <input inputMode="numeric" value={v} onChange={e=>{
                 const x=e.target.value;
@@ -50,7 +52,14 @@ export default function PlanillaPartido({book,busy,process}:Props){
                 <label><input type="checkbox" checked={checked} onChange={()=>update(k,{jugadores:checked?side.jugadores.filter(n=>n!==numero):[...side.jugadores,numero]})}/>
                 #{numero} {p[1]}</label>
                 <b>{side.canastas.reduce((n,c)=>n+(c.numero===numero?c.valor:0),0)}</b>
-                {[1,2,3].map(valor=><button key={valor} aria-label={p[1]+' suma '+valor} onClick={()=>update(k,{canastas:[...side.canastas,{numero,valor}]})}>+{valor}</button>)}
+                {[1,2,3].map(valor=>{
+                  const count=side.canastas.filter(c=>c.numero===numero&&c.valor===valor).length;
+                  return <div key={valor}><button aria-label={p[1]+' suma '+valor} onClick={()=>update(k,{jugadores:checked?side.jugadores:[...side.jugadores,numero],canastas:[...side.canastas,{numero,valor}]})}>+{valor}</button>
+                    {!!count&&<button aria-label={p[1]+' resta '+valor} onClick={()=>{
+                      const index=side.canastas.map(c=>c.numero===numero&&c.valor===valor).lastIndexOf(true);
+                      update(k,{canastas:side.canastas.filter((_,i)=>i!==index)});
+                    }}>−{valor}</button>}</div>;
+                })}
               </div>;
             })}
           </fieldset>;

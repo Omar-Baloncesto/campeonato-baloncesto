@@ -6,6 +6,7 @@ import type {State} from '../lib/torneo-db';
 import PlanillaPartido from './PlanillaPartido';
 import type {Planilla} from '../lib/planilla';
 import './gestion.css';
+import Centro from './Centro';
 
 async function call(method='GET',body?:object) {
   const res=await fetch('/api/gestion',{method,cache:'no-store',headers:{'Content-Type':'application/json','X-Gestion':'1'},
@@ -31,6 +32,8 @@ function calculated(section:string,index:number,row:string[]){
   }
 }
 export default function Gestion(){
+  const [advanced,advancedMode]=useState(false);
+  const [game,chooseGame]=useState('');
   const [state,setState]=useState<State|null>(null);
   const [section,setSection]=useState(Object.keys(sections)[0]);
   const [draft,setDraft]=useState<Edit|null>(null);
@@ -57,9 +60,9 @@ export default function Gestion(){
       const edit={planilla};
       const {affected}=await call('PATCH',{edit,versions,preview:true}) as {affected:string[]};
       if(!affected.length){setInfo('El partido ya estaba procesado.');return;}
-      if(!window.confirm(description+'\n\nSe actualizará la planilla y se reemplazarán los datos de este partido en '+affected.map(k=>sections[k].label).join(', ')+'. ¿Confirmas?'))return;
+      if(!window.confirm(description+'\n\nSe actualizará la planilla y se reemplazarán los datos de este partido en '+affected.map(k=>sections[k]?.label||'historial').join(', ')+'. ¿Confirmas?'))return;
       await call('PATCH',{edit,versions});
-      setState(await call());setInfo('Partido procesado. '+description);
+      setState(await call());advancedMode(false);chooseGame('');setInfo('Partido procesado. '+description);
     }finally{setBusy(false);}
   }
   const rows=selected?.rows||[];
@@ -94,8 +97,9 @@ export default function Gestion(){
     <div className="mg-top">
       <div><small>Administración · {sport}</small><h1>Gestión del campeonato</h1></div>
       {state&&<div className="mg-actions">
+        <button disabled={busy} onClick={()=>{advancedMode(!advanced);setInfo('');setError('');chooseGame('');}}>{advanced?'Volver al campeonato':'Opciones avanzadas'}</button>
         <button onClick={()=>run(async()=>{setState(await call());setInfo('Datos actualizados.');})} disabled={busy}>Actualizar</button>
-        <button onClick={()=>run(async()=>{await call('DELETE');setState(null);setSearch('');setPage(0);})}>Cerrar sesión</button>
+        <button disabled={busy} onClick={()=>run(async()=>{await call('DELETE');setState(null);advancedMode(false);setSearch('');setPage(0);})}>Cerrar sesión</button>
       </div>}
     </div>
     {error&&!draft&&<p role="alert">{error}</p>}
@@ -107,14 +111,22 @@ export default function Gestion(){
       <h2>Acceso del organizador</h2>
       <label>Clave de administración<input type="password" autoComplete="current-password" name="password" required/></label>
       <button className="mg-main" disabled={busy}>{busy?'Consultando…':'Entrar'}</button>
-    </form>:<div className="mg-layout">
+    </form>:!advanced?<Centro archives={('archives' in state?state.archives:[]) as import('../lib/competencia').Archive[]}
+      book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))}
+      planilla={id=>{chooseGame(id);setSection('PLANILLA');advancedMode(true);setInfo('');setError('');window.scrollTo(0,0);}}
+      send={async(edit,preview=false)=>{
+        const versions=Object.fromEntries(state.sections.map(t=>[t.name,t.version]));
+        const response=await call('PATCH',{edit,versions,preview});
+        if(!preview)setState(await call());
+        return response.matches||[];
+      }}/>:<div className="mg-layout">
       <aside>{Object.entries(sections).map(([key,tab])=><button key={key} aria-pressed={section===key}
         onClick={()=>{setPage(0);setSection(key);setSearch('');setInfo('');setError('');}}>{tab.label}</button>)}</aside>
       <section>
         <div className="mg-top"><h2>{meta.label}</h2>
           <button className="mg-main" onClick={()=>open(rows.length)}>+ Añadir registro</button>
         </div>
-        {section==='PLANILLA'&&<PlanillaPartido key={state.sections.map(t=>t.version).join('-')} book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))} busy={busy} process={processMatch}/>}
+        {section==='PLANILLA'&&<PlanillaPartido initialGame={game} key={state.sections.map(t=>t.version).join('-')} book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))} busy={busy} process={processMatch}/>}
         <input aria-label="Buscar" placeholder="Buscar en esta sección" type="search" value={search}
           onChange={e=>{setSearch(e.target.value);setPage(0);}}/>
         <div className="mg-table"><table>

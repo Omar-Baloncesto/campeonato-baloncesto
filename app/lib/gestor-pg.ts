@@ -46,6 +46,9 @@ export async function queryTorneo<T>(name:string,args:Record<string,unknown>):Pr
   await connection();
   const queries:Record<string,[string,unknown[]]>={
     leer:['select public.torneo_leer($1,$2) as valor',[args.deporte,args.seccion]],
+    archivo:["select coalesce(jsonb_agg(jsonb_build_object('id',id::text,'title',titulo,'mode',modalidad,'date',fecha) order by id desc),'[]'::jsonb) as valor from campeonato.ediciones",[]],
+    recuperar:['select libro as valor from campeonato.ediciones where id=$1',[args.id]],
+    estado:["select jsonb_build_object('title',datos#>>'{0,1}','mode',datos#>>'{0,2}','revision',(select sum(version) from campeonato.secciones)) valor from campeonato.secciones where nombre='__torneo'",[]],
     guardar:['select public.torneo_guardar($1,$2,$3) as valor',[args.deporte,args.cambios,args.versiones]],
     visita:['select public.torneo_visita($1,$2,$3) as valor',[args.dia,args.navegador,args.procedencia]],
     conteo:['select public.torneo_conteo() as valor',[]]
