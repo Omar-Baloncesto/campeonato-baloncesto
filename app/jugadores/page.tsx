@@ -1,4 +1,5 @@
 'use client';
+import {attendanceDays} from '../lib/competencia';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTeams } from '../components/TeamColorsProvider';
 import { ErrorState } from '../components/LoadingState';
@@ -54,7 +55,7 @@ interface PlayerStats {
   porcentaje: string;
 }
 
-const FECHAS_LABELS = ['21/02', '28/02', '7/03', '14/03', '26/03', '11/04', '18/04', '25/04', '2/05', '9/05'];
+const FECHAS_LABELS = Array.from({length:18},(_,i)=>'F'+(i+1));
 
 export default function Jugadores() {
   const [jugadores, setJugadores] = useState<Jugador[]>([]);
@@ -158,7 +159,7 @@ export default function Jugadores() {
         if (statsRow) {
           stats.totalPuntos = parseFloat(statsRow[8]) || 0;
           stats.asistencias = parseFloat(statsRow[9]) || 0;
-          stats.promedio = parseFloat(statsRow[10]) || 0;
+          stats.promedio = parseFloat(statsRow[10]?.replace(',','.')) || 0;
         }
 
         // Scan every row for the per-player p1/p2/p3 breakdown instead of
@@ -196,11 +197,11 @@ export default function Jugadores() {
           },
         );
         if (playerRow) {
-          stats.fechas = [playerRow[1], playerRow[2], playerRow[3], playerRow[4], playerRow[5],
-                          playerRow[6], playerRow[7], playerRow[8], playerRow[9], playerRow[10]];
-          stats.asistenciaCount = parseInt(playerRow[11], 10) || 0;
-          stats.totalFechas = parseInt(playerRow[12], 10) || 0;
-          stats.porcentaje = playerRow[14] || '0%';
+          const days=attendanceDays(rows);
+          stats.fechas = Array.from({length:days},(_,i)=>playerRow[i+1]||"");
+          stats.asistenciaCount = parseInt(playerRow[days+1], 10) || 0;
+          stats.totalFechas = parseInt(playerRow[days+2], 10) || 0;
+          stats.porcentaje = playerRow[days+4] || '0%';
         }
       }
 
@@ -256,7 +257,7 @@ export default function Jugadores() {
       summaryByName.set(n, {
         totalPuntos: parseFloat(r[8]) || 0,
         asistencias: parseFloat(r[9]) || 0,
-        promedio: parseFloat(r[10]) || 0,
+        promedio: parseFloat(r[10]?.replace(',','.')) || 0,
       });
     });
 
@@ -278,14 +279,15 @@ export default function Jugadores() {
       });
     });
 
+    const days=attendanceDays(attRows);
     const asistByName = new Map<string, { fechas: string[]; totalFechas: number; porcentaje: string }>();
     attRows.forEach((r) => {
       const n = (r[0] || '').trim();
       if (!n || isHeaderName(n)) return;
       asistByName.set(n, {
-        fechas: [r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10]].map((v) => v ?? ''),
-        totalFechas: parseInt(r[12], 10) || 0,
-        porcentaje: r[14] || '0%',
+        fechas: Array.from({length:days},(_,i)=>r[i+1]||""),
+        totalFechas: parseInt(r[days+2], 10) || 0,
+        porcentaje: r[days+4] || '0%',
       });
     });
 
@@ -313,7 +315,7 @@ export default function Jugadores() {
           p1: breakdown?.p1 ?? 0,
           p2: breakdown?.p2 ?? 0,
           p3: breakdown?.p3 ?? 0,
-          fechas: asist?.fechas ?? Array(10).fill(''),
+          fechas: asist?.fechas ?? Array(days).fill(''),
           fechasLabels: FECHAS_LABELS,
           totalFechas: asist?.totalFechas ?? 0,
           porcentaje: asist?.porcentaje ?? '0%',
@@ -327,7 +329,7 @@ export default function Jugadores() {
     await exportTableXlsx({
       filename: buildFilename('jugadores'),
       sheetName: 'Jugadores',
-      titleRows: ['Campeonato Baloncesto · Cúcuta 2026', `Jugadores · ${equipoLabel}`],
+      titleRows: ['Campeonato de Baloncesto · Cúcuta', `Jugadores · ${equipoLabel}`],
       columns: exportColumns,
       rows: filtrados,
     });
@@ -497,18 +499,18 @@ export default function Jugadores() {
                                   parseFloat(st.porcentaje) >= 50 ? 'text-gold' : 'text-negative'
                                 }`}>{st.porcentaje}</span>
                               </div>
-                              <div className="flex gap-1">
+                              <div className="grid grid-cols-6 gap-1">
                                 {st.fechas.map((f, i) => (
                                   <div key={`${j.id}-f-${i}`} className="flex-1 text-center">
                                     <div
                                       className={`aspect-square rounded flex items-center justify-center text-[10px] font-bold ${
                                         f === '1' ? 'bg-positive/20 text-positive' :
-                                        f === '0' && i < st.totalFechas ? 'bg-negative/20 text-negative' :
+                                        f === '0' ? 'bg-negative/20 text-negative' :
                                         'text-text-muted/30'
                                       }`}
-                                      style={{ background: f !== '1' && !(f === '0' && i < st.totalFechas) ? 'var(--color-bg-darkest)' : undefined }}
+                                      style={{ background: f !== '1' && !(f === '0') ? 'var(--color-bg-darkest)' : undefined }}
                                     >
-                                      {f === '1' ? '✓' : f === '0' && i < st.totalFechas ? '✗' : '—'}
+                                      {f === '1' ? '✓' : f === '0' ? '✗' : '—'}
                                     </div>
                                     <div className="text-[7px] text-text-muted mt-0.5">{FECHAS_LABELS[i]}</div>
                                   </div>

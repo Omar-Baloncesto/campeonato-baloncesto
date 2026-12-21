@@ -12,7 +12,7 @@ const {start,matches,result,sync,podium,champion}=require('../app/lib/formato.ts
 const {toISO,normalizeRows}=require('../app/lib/competencia.ts');
 const {sections}=require('../app/lib/gestion-model.ts');
 const ball=true;
-for(const mode of ['Equipos'])for(const n of [4,5,6]){
+for(const mode of ['Equipos'])for(const n of [4,5,6,7,8,9,10]){
   test(mode+' · '+n+' inscripciones',()=>{
     const b=Object.fromEntries(Object.keys(sections).map(k=>[k,Array.from({length:4},()=>[])]));
     const setup={mode,title:'Copa',start:'2027-01-01',time:'16:30',duration:75,days:7,limit:30,seconds:40,legs:2,size:4,
@@ -28,6 +28,7 @@ for(const mode of ['Equipos'])for(const n of [4,5,6]){
     score(first);score(first,'3','7');assert.ok(matches(b)[0].done);
     score(first,'','',true);assert.ok(!matches(b)[0].done);
     for(let i=0;i<matches(b).length;i++){
+      if(b.TablaPosiciones.some(r=>r[8]==='SORTEO PENDIENTE')){require('../app/lib/recalcular.ts').positions(b,true);sync(b);}
       const next=matches(b).find(v=>!v.done&&!v.blocked);
       assert.ok(next);score(next);
     }
@@ -38,3 +39,93 @@ for(const mode of ['Equipos'])for(const n of [4,5,6]){
     start(b,setup,'again');assert.ok(!champion(b));
   });
 }
+
+const {positions,apply,stats}=require('../app/lib/recalcular.ts');
+const {daysIn,parseRoster,attendanceDays}=require('../app/lib/competencia.ts');
+const {leerPlanilla}=require('../app/lib/planilla.ts');
+function league(n,legs=2){
+  const b=Object.fromEntries(Object.keys(sections).map(k=>[k,Array.from({length:4},()=>[])]));
+  start(b,{mode:'Equipos',title:'Liga',start:'2027-03-01',time:'08:30',duration:75,days:7,legs,
+    teams:Array.from({length:n},(_,i)=>({name:'Club '+i,city:'',players:Array.from({length:12},(_,j)=>(j===1?'00':j)+' Atleta '+i+' '+j).join('\n'),color:'#112233'}))},'new');
+  return b;
+}
+function play(b,index,absent='',a=10,c=9,clear=false){
+  const m=matches(b)[index-1];
+  result(b,{stage:'Liga',index,date:toISO(m.date),time:m.time,points:[[String(a),'0','0','0',''],[String(c),'0','0','0','']],absent,clear});
+}
+for(let n=4;n<=10;n++)for(const legs of [1,2])test('Liga '+n+' × '+legs+' · descansos, ida, vuelta, última fecha, acta y corrección',()=>{
+  const b=league(n,legs),rows=b.FIXTURE.slice(1),days=legs*(n-1+n%2);
+  assert.equal(rows.length,n*(n-1)*legs/2);
+  assert.equal(daysIn(b.EstadisticasJugadores),days);
+  assert.equal(attendanceDays(b.AsistenciasJugadores),days);
+  assert.equal(b.JUGADORES.length,12*n+1);
+  assert.equal(new Set(rows.map(r=>[r[2],r[4]].join('|'))).size,rows.length);
+  assert.equal(new Set(rows.map(r=>[r[2],r[4]].sort().join('|'))).size,n*(n-1)/2);
+  for(let j=1;j<=days;j++){
+    const used=rows.filter(r=>+r[1]===j).flatMap(r=>[r[2],r[4]]);
+    assert.equal(used.length,n-n%2);assert.equal(new Set(used).size,used.length);
+  }
+  const m=rows.at(-1),act={partido:m[0],lados:[3,2].map(v=>({jugadores:['0','00','2','3','4'],canastas:[{numero:'00',valor:v}],periodos:[String(v),'0','0','0','']}))};
+  apply(b,{planilla:act});normalizeRows(b);const first=structuredClone(b);
+  apply(b,{planilla:act});normalizeRows(b);assert.deepEqual(b,first);
+  assert.deepEqual(leerPlanilla(b,m),act);
+  const block=b.EstadisticasJugadores.findIndex(r=>r[0]==='Equipo: '+m[2]),player=b.EstadisticasJugadores[block+4];
+  assert.equal(player[days+2*(days+1)],'3');
+  assert.equal(player[3*(days+1)+1],'3');
+  const attend=b.AsistenciasJugadores.find(r=>r[0]===player[0]);assert.equal(attend[days+4],'100%');
+  assert.equal(b.PuntosJugadores[2][8],'3');
+  play(b,rows.length,'',0,0,true);assert.equal(player[3*(days+1)+1],'0');assert.equal(attend[days],'');
+});
+test('Límites de inscripción y dorsales',()=>{
+  for(const n of [3,11])assert.throws(()=>league(n));
+  assert.throws(()=>parseRoster('01 A','X'));assert.throws(()=>parseRoster('2 A\n2 B','X'));
+  assert.equal(parseRoster('00 A\n0 B\n99 C','X').length,3);
+});
+test('Art. 20 y D.3 · 20–0, segundo W.O. y recuperación',()=>{
+  const b=league(6);const team=b.FIXTURE[1][2];
+  play(b,1,'A');assert.deepEqual(b.FIXTURE[1].slice(7,9),['0','20']);
+  const line=()=>b.TablaPosiciones.find(r=>r[0]===team);assert.equal(line()[7],'0');
+  const idx=b.FIXTURE.findIndex((r,i)=>i>1&&(r[2]===team||r[4]===team));
+  play(b,idx,b.FIXTURE[idx][2]===team?'A':'B');assert.equal(line()[8],'DESCALIFICADO');
+  assert.ok(b.TablaPosiciones.slice(1,7).every(r=>r[1]==='0'));
+  play(b,idx,'',0,0,true);assert.equal(line()[1],'1');
+});
+test('Art. 21 · inferioridad conserva ventaja o adjudica 2–0 y otorga 1 punto',()=>{
+  const b=league(5);play(b,1,'RA');assert.deepEqual(b.FIXTURE[1].slice(7,9),['0','2']);
+  assert.equal(b.TablaPosiciones.find(r=>r[0]===b.FIXTURE[1][2])[7],'1');
+  play(b,1,'RB');assert.deepEqual(b.FIXTURE[1].slice(7,9),['10','9']);
+});
+test('D.1 · un empate absoluto bloquea cruces y conserva el sorteo',()=>{
+  const b=league(4);for(let i=1;i<b.FIXTURE.length;i++)play(b,i);
+  assert.ok(matches(b).find(m=>m.stage==='Semifinal').blocked);
+  positions(b,true);sync(b);const order=podium(b);assert.ok(!matches(b).find(m=>m.stage==='Semifinal').blocked);
+  positions(b);sync(b);assert.deepEqual(podium(b),order);
+});
+test('D.2.1 · ejemplo de cuatro clubes',()=>{
+  const b=league(4,1);
+  const scores=[[100,55],[90,85],[75,80],[100,95],[80,75],[60,55]];
+  for(const [i,[a,c]] of [[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]].entries()){
+    const r=b.FIXTURE[i+1];r[2]='Club '+a;r[4]='Club '+c;[r[7],r[8]]=scores[i].map(String);
+  }
+  positions(b);assert.deepEqual(podium(b).map(r=>r[0]),[0,1,2,3].map(i=>'Club '+i));
+});
+test('Art. 8 · prórroga solo después de empate',()=>{
+ const b=league(4);assert.throws(()=>play(b,1,'',12,12));
+ assert.throws(()=>result(b,{stage:'Liga',index:1,date:'2027-03-01',time:'12:00',points:[['1','0','0','0','3'],['2','0','0','0','1']],absent:''}),/prórroga/);
+ stats(b);
+});
+
+test('Eliminatorias con acta independiente y corrección sin afectar liga',()=>{
+  const {gameRows,openSheet,playoffSheet}=require('../app/lib/formato.ts');
+  const b=league(4,1);
+  for(let i=1;i<b.FIXTURE.length;i++)play(b,i,'',i+10,8);
+  positions(b,true);sync(b);
+  const game=gameRows(b).find(r=>r[0].startsWith('KO-'));assert.ok(game);
+  const acta=openSheet(b,game),before=structuredClone(b.EstadisticasJugadores);
+  acta.lados=[2,3].map(v=>({jugadores:['00','0','2','3','4'],canastas:[{numero:'0',valor:v}],periodos:['0','0','0',String(v),'']}));
+  acta.acta={'2-25':'Oficial','15-15':'P','7-9':'X'};
+  playoffSheet(b,acta);playoffSheet(b,acta);
+  assert.deepEqual(openSheet(b,game),acta);
+  assert.deepEqual(b.EstadisticasJugadores,before);
+  assert.deepEqual(matches(b).find(x=>x.stage==='Semifinal').scores,['2','3']);
+});

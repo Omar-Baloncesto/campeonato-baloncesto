@@ -151,7 +151,7 @@ export default function EstadisticasEquipos() {
     await exportTableXlsx({
       filename: buildFilename('estadisticas-equipos'),
       sheetName: 'Estadísticas por equipo',
-      titleRows: ['Campeonato Baloncesto · Cúcuta 2026', 'Estadísticas por equipo'],
+      titleRows: ['Campeonato de Baloncesto · Cúcuta', 'Estadísticas por equipo'],
       columns: exportColumns,
       rows: flatRows,
       destination,

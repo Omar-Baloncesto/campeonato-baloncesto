@@ -9,7 +9,7 @@ export default function ConnectionStatus() {
   const { showToast } = useToast();
 
   useEffect(() => {
-    setIsOnline(navigator.onLine);
+    const initial=requestAnimationFrame(()=>setIsOnline(navigator.onLine));
 
     const handleOnline = () => {
       setIsOnline(true);
@@ -27,6 +27,7 @@ export default function ConnectionStatus() {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
     return () => {
+      cancelAnimationFrame(initial);
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };

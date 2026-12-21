@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getTeamColor, teamSwatch, isKnownTeamName } from '../lib/constants';
+import { getTeamColor, teamSwatch } from '../lib/constants';
 import { useTeamColorsVersion } from '../components/TeamColorsProvider';
 import LoadingState, { EmptyState } from '../components/LoadingState';
 import FilterPills from '../components/FilterPills';
@@ -23,7 +23,7 @@ interface Fecha {
   partidos: Partido[];
 }
 
-const esEquipo = (nombre: string) => isKnownTeamName(nombre);
+
 
 const pairKey = (a: string, b: string) =>
   [a.trim().toLowerCase(), b.trim().toLowerCase()].sort().join('||');
@@ -71,8 +71,11 @@ export default function ListaEquipos() {
 
         if (listaJson?.success && Array.isArray(listaJson.data)) {
           const rows = listaJson.data;
+          const names=new Set((fixtureJson?.data||[]).slice(1).flatMap((r:string[])=>[r[2],r[4]]));
+          const esEquipo=(v:string)=>v&&names.has(v);
           let fechaActual: Fecha | null = null;
           let equipoA: string[] | null = null;
+          let matchIndex=0;
 
           for (let i = 0; i < rows.length; i++) {
             const r = rows[i];
@@ -88,7 +91,10 @@ export default function ListaEquipos() {
               if (!equipoA) {
                 equipoA = [f, r[6] || '', r[7] || '', r[8] || '', r[9] || '', r[10] || '', r[11] || ''];
               } else {
-                fechaActual.partidos.push({
+                const match=fixtureJson.data?.[++matchIndex],date=normalizeFecha(match?.[5]||fechaActual.fecha);
+                const group=fechasMap.get(date)??{fecha:date,partidos:[]};
+                fechasMap.set(date,group);
+                group.partidos.push({
                   equipoA: equipoA[0], q1A: equipoA[1], q2A: equipoA[2], q3A: equipoA[3], q4A: equipoA[4], taA: equipoA[5], totalA: equipoA[6],
                   equipoB: f, q1B: r[6] || '', q2B: r[7] || '', q3B: r[8] || '', q4B: r[9] || '', taB: r[10] || '', totalB: r[11] || '',
                 });
@@ -171,7 +177,7 @@ export default function ListaEquipos() {
     p.equipoAusente.trim().toLowerCase() === name.trim().toLowerCase();
   const labelFor = (p: Partido, name: string, totA: number, totB: number, isA: boolean) => {
     if (p.wo) return isAbsent(p, name) ? 'W.O. (ausente)' : 'W.O. (ganador)';
-    if (p.retiro) return isAbsent(p, name) ? 'Retirada (abandonó)' : 'Retirada (ganador)';
+    if (p.retiro) return isAbsent(p, name) ? 'Inferioridad (derrota)' : 'Inferioridad (ganador)';
     if (totA === totB) return 'Empate';
     return (isA ? totA > totB : totB > totA) ? 'Ganador' : '';
   };
@@ -228,7 +234,7 @@ export default function ListaEquipos() {
     await exportTableXlsx({
       filename: buildFilename('marcadores'),
       sheetName: 'Marcadores',
-      titleRows: ['Campeonato Baloncesto · Cúcuta 2026', 'Marcadores por cuarto'],
+      titleRows: ['Campeonato de Baloncesto · Cúcuta', 'Marcadores por cuarto'],
       columns: excelColumns,
       rows: flatRows,
       destination,
@@ -279,11 +285,11 @@ export default function ListaEquipos() {
                           p.retiro ? 'bg-amber-500/15 text-amber-400' : 'bg-red-500/15 text-red-400'
                         }`}
                       >
-                        {p.retiro ? 'Retirada' : 'W.O.'}
+                        {p.retiro ? 'Inferioridad' : 'W.O.'}
                       </span>
                       {p.equipoAusente && (
                         <span className="text-text-muted">
-                          {p.retiro ? 'Equipo retirado:' : 'Equipo ausente:'}{' '}
+                          {p.retiro ? 'Equipo en inferioridad' : 'Equipo ausente:'}{' '}
                           <span className="text-text-primary font-semibold">{p.equipoAusente}</span>
                         </span>
                       )}

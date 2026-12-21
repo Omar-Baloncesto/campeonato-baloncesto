@@ -77,8 +77,9 @@ export function useSheetData<T>(
   }, [sheet]);
 
   useEffect(() => {
-    refetch();
+    const initial=window.setTimeout(refetch,0);
     return () => {
+      clearTimeout(initial);
       abortRef.current?.abort();
     };
   }, [refetch]);

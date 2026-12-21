@@ -6,7 +6,7 @@
  * functions themselves.
  */
 
-export const SITE_TITLE = 'Campeonato Baloncesto · Cúcuta 2026';
+export const SITE_TITLE = 'Campeonato de Baloncesto · Cúcuta';
 
 /** Where the generated file should end up. */
 export type Destination = 'download' | 'whatsapp' | 'share';

@@ -19,12 +19,10 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
   const [theme, setTheme] = useState<Theme>('dark');
 
   useEffect(() => {
-    const saved = localStorage.getItem('theme') as Theme | null;
-    if (saved) {
-      setTheme(saved);
-    } else if (window.matchMedia('(prefers-color-scheme: light)').matches) {
-      setTheme('light');
-    }
+    const saved=localStorage.getItem('theme');
+    const preferred=saved==='light'||(!saved&&window.matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';
+    const id=requestAnimationFrame(()=>setTheme(preferred));
+    return ()=>cancelAnimationFrame(id);
   }, []);
 
   useEffect(() => {
@@ -33,12 +31,12 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
     } else {
       document.documentElement.classList.remove('light');
     }
-    localStorage.setItem('theme', theme);
+
   }, [theme]);
 
   const toggleTheme = useCallback(() => {
-    setTheme(prev => prev === 'dark' ? 'light' : 'dark');
-  }, []);
+    const next=theme==='dark'?'light':'dark';localStorage.setItem('theme',next);setTheme(next);
+  }, [theme]);
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme }}>

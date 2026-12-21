@@ -12,7 +12,8 @@ export default function MobileNav() {
 
   // Close on navigation
   useEffect(() => {
-    setIsOpen(false);
+    const id=requestAnimationFrame(()=>setIsOpen(false));
+    return ()=>cancelAnimationFrame(id);
   }, [pathname]);
 
   // Close on Escape key

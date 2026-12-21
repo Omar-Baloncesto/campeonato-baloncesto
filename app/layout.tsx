@@ -25,11 +25,11 @@ const geistMono = localFont({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Campeonato Baloncesto Cúcuta 2026",
-    template: "%s · Campeonato Baloncesto Cúcuta 2026",
+    default: "Campeonato Baloncesto Cúcuta",
+    template: "%s · Campeonato Baloncesto Cúcuta",
   },
   description:
-    "Campeonato de Baloncesto de Cúcuta - Segundo Semestre 2026. Posiciones, fixture, estadísticas, asistencias y bracket.",
+    "Campeonato de Baloncesto de Cúcuta. Posiciones, fixture, estadísticas, asistencias y bracket.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -76,7 +76,7 @@ export default function RootLayout({
             <footer className="py-5 text-center border-t border-border-subtle">
           {process.env.TORNEO_SUPABASE_URL && <a href="/gestion" className="inline-block text-sm font-semibold mb-3 underline">Administrar campeonato</a>}
               <div className="text-[11px] text-text-muted/60 tracking-[0.25em] uppercase flex items-center justify-center gap-4">
-                <span>Campeonato · Baloncesto · Cucuta 2026</span>
+                <span>Campeonato · Baloncesto · Cúcuta</span>
                 <a
                   href="/admin"
                   aria-label="Acceder al panel de administración"

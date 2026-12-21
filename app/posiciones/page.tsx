@@ -40,7 +40,8 @@ export default function Posiciones() {
   const lista = equipos ?? [];
 
   const medallon = (puesto: string, i: number) => {
-    const text = ['1°', '2°', '3°', '4°', '5°', '6°'][i] || puesto;
+    if(puesto==='DESCALIFICADO'||puesto==='SORTEO PENDIENTE')return <span className="text-xs text-amber-500">{puesto}</span>;
+    const text = (i+1)+'°';
     const cls = i === 0 ? 'medal-gold' : i === 1 ? 'medal-silver' : i === 2 ? 'medal-bronze' : 'text-text-muted';
     return <span className={`text-lg font-bold ${cls}`}>{text}</span>;
   };
@@ -100,7 +101,7 @@ export default function Posiciones() {
     await exportTableXlsx({
       filename: buildFilename('posiciones'),
       sheetName: 'Posiciones',
-      titleRows: ['Campeonato Baloncesto · Cúcuta 2026', 'Tabla de posiciones'],
+      titleRows: ['Campeonato de Baloncesto · Cúcuta', 'Tabla de posiciones'],
       columns: exportColumns,
       rows: lista,
       destination,

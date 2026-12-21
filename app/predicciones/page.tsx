@@ -117,7 +117,7 @@ export default function Predicciones() {
     await exportTableXlsx({
       filename: buildFilename('predicciones'),
       sheetName: 'Predicciones',
-      titleRows: ['Campeonato Baloncesto · Cúcuta 2026', 'Predicciones'],
+      titleRows: ['Campeonato de Baloncesto · Cúcuta', 'Predicciones'],
       columns: exportColumns,
       rows: filtrados,
       destination,

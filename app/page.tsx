@@ -46,6 +46,7 @@ interface TeamStats {
 
 export default function Dashboard() {
   const [equipos, setEquipos] = useState<Equipo[]>([]);
+  const [calendar,setCalendar]=useState({count:0,days:0,champion:'',original:false});
   const [totalJugadores, setTotalJugadores] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -69,10 +70,11 @@ export default function Dashboard() {
       fetch('/api/sheets?sheet=JUGADORES', { signal }).then(r => r.json()),
       fetch('/api/sheets?sheet=TablaPosiciones', { signal }).then(r => r.json()),
       fetch('/api/sheets?sheet=PuntosJugadores', { signal }).then(r => r.json()),
+      fetch('/api/sheets?sheet=FIXTURE',{signal}).then(r=>r.json()),
     ])
-      .then(([eqData, jugData, posData, ptsData]) => {
+      .then(([eqData, jugData, posData, ptsData,fixture]) => {
         if (signal.aborted) return;
-        let teamNames: Record<string, string> = {};
+        const teamNames: Record<string, string> = {};
         if (eqData.success && Array.isArray(eqData.data) && eqData.data.length > 1) {
           const rows = eqData.data.slice(1).filter((r: string[]) => r[1]);
           setEquipos(rows.map((r: string[]) => ({
@@ -92,6 +94,13 @@ export default function Dashboard() {
           });
         }
         if (posData.success && Array.isArray(posData.data) && posData.data.length > 1) {
+          const pos=posData.data;
+          const final=/PLAY/i.test(pos[0]?.[11])?21:12;
+          const a=pos[final]||[],b=pos[final+1]||[];
+          const matches:string[][]=(fixture.data||[]).slice(1).filter((r:string[])=>r[0]);
+          setCalendar({count:matches.length,days:new Set(matches.map(m=>m[1])).size,
+            champion:+a[17]>+b[17]?a[11]:+b[17]>+a[17]?b[11]:'',
+            original:matches[0]?.[5]==='8/08/2026'||matches[0]?.[5]==='08/08/2026'});
           const map: Record<string, TeamStats> = {};
           posData.data.slice(1).filter((r: string[]) => r[0]).forEach((r: string[]) => {
             map[r[0]] = {
@@ -135,8 +144,8 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
-    fetchData();
-    return () => { abortRef.current?.abort(); };
+    const initial=window.setTimeout(fetchData,0);
+    return () => { clearTimeout(initial);abortRef.current?.abort(); };
   }, [fetchData]);
 
   // Color desde la hoja EQUIPOS. El blanco se muestra BLANCO con borde gris
@@ -147,11 +156,11 @@ export default function Dashboard() {
   const isWhiteHex = (hex: string) => (hex || '').toUpperCase() === '#FFFFFF';
 
   const stats = useMemo(() => ([
-    { value: '6', label: 'Equipos', icon: '🏀' },
-    { value: '10', label: 'Partidos', icon: '🗓' },
+    { value: loading?'…':String(equipos.length), label: 'Equipos', icon: '🏀' },
+    { value: loading?'…':String(calendar.count), label: 'Partidos de liga', icon: '🗓' },
     { value: loading ? '...' : String(totalJugadores), label: 'Jugadores', icon: '👥' },
-    { value: '2', label: 'Rondas', icon: '🏆' },
-  ]), [loading, totalJugadores]);
+    { value: loading?'…':String(calendar.days), label: 'Jornadas', icon: '🏆' },
+  ]), [loading, totalJugadores,calendar,equipos.length]);
 
   const equiposConStats = useMemo(() => equipos.map((eq, idx) => {
     const st = statsMap[eq.nombre];
@@ -171,13 +180,13 @@ export default function Dashboard() {
 
   const handleExportPdf = useCallback(async (destination: 'download' | 'whatsapp' | 'share') => {
     await exportEquiposPdf({
-      title: 'Campeonato Baloncesto · Cúcuta 2026',
+      title: 'Campeonato de Baloncesto · Cúcuta',
       subtitle: 'Equipos participantes',
       filename: buildFilename('equipos'),
       destination,
       rows: equiposConStats.map(({ eq, st, ppgOff, ppgDef, ratio, winPct }) => ({
         nombre: eq.nombre,
-        photoSrc: TEAMS[eq.id]?.photo ?? null,
+        photoSrc: calendar.original?(getTeamPhotoUrl(eq.id)??TEAMS[eq.id]?.photo??null):null,
         color: safeColor(eq.hexColor),
         puesto: st?.puesto,
         puntos: st?.puntos,
@@ -194,11 +203,13 @@ export default function Dashboard() {
         topScorer: topScorers[eq.nombre] ?? null,
       })),
     });
-  }, [equiposConStats, topScorers]);
+  }, [equiposConStats, topScorers,calendar.original]);
 
   return (
     <div className="animate-fade-in">
-      <ChampionHero />
+      {calendar.champion&&(calendar.original&&calendar.champion==='OLYMPIACOS'?<ChampionHero />:
+        <div className="p-6 text-center bg-bg-secondary"><span className="uppercase tracking-widest text-gold">Campeón</span>
+        <h2 className="text-3xl font-bold">{calendar.champion}</h2></div>)}
       {/* Stats bar with icons */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-bg-darkest border-b border-border-light">
         {stats.map((s, i) => (
@@ -249,8 +260,8 @@ export default function Dashboard() {
                 const color = badgeColor(eq);
                 // Preferimos la foto de Drive (torneo actual); si no hay, la
                 // imagen estática incluida en el proyecto.
-                const drivePhoto = getTeamPhotoUrl(eq.id);
-                const photo = TEAM_PHOTOS[eq.id];
+                const drivePhoto = calendar.original?getTeamPhotoUrl(eq.id):null;
+                const photo = calendar.original?TEAM_PHOTOS[eq.id]:null;
                 const isExpanded = expandedTeam === eq.nombre;
                 const scorer = topScorers[eq.nombre];
 

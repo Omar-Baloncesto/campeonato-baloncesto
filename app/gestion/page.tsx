@@ -6,6 +6,7 @@ import type {State} from '../lib/torneo-db';
 import PlanillaPartido from './PlanillaPartido';
 import type {Planilla} from '../lib/planilla';
 import './gestion.css';
+import {daysIn} from '../lib/competencia';
 import Centro from './Centro';
 
 async function call(method='GET',body?:object) {
@@ -18,7 +19,7 @@ async function call(method='GET',body?:object) {
 const message=(e:unknown)=>e instanceof Error?e.message:'No se pudo completar la operación.';
 const normal=(v:string)=>v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const pageSize=25;
-function calculated(section:string,index:number,row:string[]){
+function calculated(section:string,index:number,row:string[],days:number){
   if(index<sections[section].header)return [];
   switch(section){
     case 'RESULTADOS':return [5,9,10,14,15];
@@ -27,7 +28,7 @@ function calculated(section:string,index:number,row:string[]){
     case 'EstadisticasJugadores':
     case 'AsistenciasJugadores':
       if(!row[0]||row[0].startsWith('Equipo:')||row[0]==='Jugador')return [];
-      return section==='EstadisticasJugadores'?[11,22,33,34]:[11,12,13,14];
+      return section==='EstadisticasJugadores'?[days+1,2*(days+1),3*(days+1),3*(days+1)+1]:[days+1,days+2,days+3,days+4];
     default:return [];
   }
 }
@@ -67,9 +68,12 @@ export default function Gestion(){
   }
   const rows=selected?.rows||[];
   const meta=sections[section];
-  const width=Math.max(meta.width,...rows.map(r=>r.length));
-  const titles=Array.from({length:width},(_,i)=>meta.fields?.[i]||rows[meta.header-1]?.[i]||column(i));
-  const automatic=draft?.row?calculated(section,draft.index,draft.row):[];
+  const days=daysIn(state?.sections.find(s=>s.name==='EstadisticasJugadores')?.rows||[]);
+  const guarded=['FIXTURE','ListaEquipos','TablaPosiciones','PuntosJugadores','EquiposEmpatados'].includes(section);
+  const fields=section==='AsistenciasJugadores'?['Jugador',...Array.from({length:days},(_,i)=>'Jornada '+(i+1)),'Total','Jugados','Fracción','%']:meta.fields;
+  const width=Math.max(section==='EstadisticasJugadores'?3*days+5:section==='AsistenciasJugadores'?days+5:meta.width,...rows.map(r=>r.length));
+  const titles=Array.from({length:width},(_,i)=>fields?.[i]||rows[meta.header-1]?.[i]||column(i));
+  const automatic=draft?.row?calculated(section,draft.index,draft.row,days):[];
   const filtered=rows.map((r,i)=>({r,i})).filter(({r,i})=>i!==meta.header-1&&r.some(Boolean)&&normal(r.join(' ')).includes(normal(search)));
   function open(index:number){
     const row=rows[index]||[];
@@ -124,7 +128,7 @@ export default function Gestion(){
         onClick={()=>{setPage(0);setSection(key);setSearch('');setInfo('');setError('');}}>{tab.label}</button>)}</aside>
       <section>
         <div className="mg-top"><h2>{meta.label}</h2>
-          <button className="mg-main" onClick={()=>open(rows.length)}>+ Añadir registro</button>
+          {guarded?<button onClick={()=>advancedMode(false)}>Gestionar partidos</button>:<button className="mg-main" onClick={()=>open(rows.length)}>+ Añadir registro</button>}
         </div>
         {section==='PLANILLA'&&<PlanillaPartido initialGame={game} key={state.sections.map(t=>t.version).join('-')} book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))} busy={busy} process={processMatch}/>}
         <input aria-label="Buscar" placeholder="Buscar en esta sección" type="search" value={search}
@@ -132,7 +136,7 @@ export default function Gestion(){
         <div className="mg-table"><table>
           <thead><tr><th>Fila</th>{titles.map((t,j)=><th key={j}>{t}</th>)}</tr></thead>
           <tbody>{filtered.slice(page*pageSize,(page+1)*pageSize).map(({r,i})=><tr key={i}>
-            <td><button onClick={()=>open(i)}>Editar {i+1}</button></td>
+            <td>{guarded?i+1:<button onClick={()=>open(i)}>Editar {i+1}</button>}</td>
             {titles.map((_,j)=><td key={j}>{r[j]||'—'}</td>)}
           </tr>)}</tbody>
         </table></div>

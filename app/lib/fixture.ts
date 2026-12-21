@@ -13,9 +13,9 @@ export interface Partido {
   hora: string;
   marcadorLocal: number;
   marcadorVisitante: number;
-  /** Column K = "W.O." (no-show, score discarded). Mutually exclusive with retiro. */
+  /** Column K = "W.O." (forfeit, awarded 20-0). Mutually exclusive with retiro. */
   wo: boolean;
-  /** Column K = "RETIRO" (FIBA default — partial score stands, league points 0/2). */
+  /** Column K = "RETIRO" (FIBA default — league points 1/2). */
   retiro: boolean;
   /** Column L: name of the team that defaulted (no-show or withdrew). */
   equipoAusente: string;

@@ -1,4 +1,5 @@
 'use client';
+import {attendanceDays} from '../lib/competencia';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTeams } from '../components/TeamColorsProvider';
 import { getTeamColor, isWhiteTeam } from '../lib/constants';
@@ -57,6 +58,7 @@ export default function Asistencias() {
       .then(([data, fixtureData]) => {
         if (signal.aborted) return;
         // Extract dates and played status from FIXTURE via the shared parser
+        const days=attendanceDays(data.data||[]);
         let fixtureJugadas: boolean[] | null = null;
         if (fixtureData.success && Array.isArray(fixtureData.data)) {
           const partidos = parseFixtureRows(fixtureData.data);
@@ -71,8 +73,8 @@ export default function Asistencias() {
             }
             if (isJugado(p)) jornadaPlayed.add(jornada);
           });
-          setFechas(Array.from({ length: 10 }, (_, i) => jornadaDates.get(String(i + 1)) || ''));
-          fixtureJugadas = Array.from({ length: 10 }, (_, i) => jornadaPlayed.has(String(i + 1)));
+          setFechas(Array.from({ length: days }, (_, i) => jornadaDates.get(String(i + 1)) || ''));
+          fixtureJugadas = Array.from({ length: days }, (_, i) => jornadaPlayed.has(String(i + 1)));
         }
 
         if (data.success && Array.isArray(data.data) && data.data.length > 1) {
@@ -91,18 +93,18 @@ export default function Asistencias() {
           // ya anotada en asistencias pero sin marcador todavía queda en blanco
           // aunque sí cuente en el total. Se usa la unión de todos los bloques
           // y solo se cae al FIXTURE si la hoja no trae ninguna marca.
-          const marcadas = Array<boolean>(10).fill(false);
+          const marcadas = Array<boolean>(days).fill(false);
           let hayMarcas = false;
           rows.forEach((r) => {
             if ((r[0] || '').trim().toLowerCase() !== 'jugador') return;
-            for (let i = 0; i < 10; i++) {
+            for (let i = 0; i < days; i++) {
               if ((r[i + 1] || '').trim() === '1') {
                 marcadas[i] = true;
                 hayMarcas = true;
               }
             }
           });
-          setJugadas(hayMarcas ? marcadas : (fixtureJugadas ?? Array(10).fill(false)));
+          setJugadas(hayMarcas ? marcadas : (fixtureJugadas ?? Array(days).fill(false)));
 
           // El nombre/color de cada equipo se toma de la hoja EQUIPOS por
           // índice (ver equiposView); aquí solo separamos los bloques.
@@ -118,11 +120,11 @@ export default function Asistencias() {
               })
               .map((r: string[]) => ({
                 nombre: r[0],
-                fechas: [r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10]],
-                asistencia: r[11] || '0',
-                totalFechas: r[12] || '0',
-                fraccion: r[13] || '0/0',
-                porcentaje: r[14] || '0%',
+                fechas: Array.from({length:days},(_,i)=>r[i+1]||""),
+                asistencia: r[days+1] || '0',
+                totalFechas: r[days+2] || '0',
+                fraccion: r[days+3] || '0/0',
+                porcentaje: r[days+4] || '0%',
               }));
             return { nombre: '', color: '', jugadores };
           });
@@ -139,8 +141,8 @@ export default function Asistencias() {
   }, []);
 
   useEffect(() => {
-    fetchData();
-    return () => { abortRef.current?.abort(); };
+    const initial=window.setTimeout(fetchData,0);
+    return () => { clearTimeout(initial);abortRef.current?.abort(); };
   }, [fetchData]);
 
   // Nombres/colores de los equipos desde la hoja EQUIPOS, por índice.
@@ -159,7 +161,7 @@ export default function Asistencias() {
   // Convert the attendance "0/1" strings into the same ✓/✗ glyphs the table
   // shows on-screen. Empty cells (fechas that weren't played yet) render as "-".
   const cellFor = (f: string, i: number) => {
-    if (jugadas[i]) return f === '1' ? '✓' : '✗';
+    if (jugadas[i] && f) return f === '1' ? '✓' : '✗';
     return '-';
   };
 
@@ -207,7 +209,7 @@ export default function Asistencias() {
     await exportTableXlsx({
       filename: buildFilename(`asistencias-${equipoNombre}`),
       sheetName: (equipoNombre || 'Asistencias').substring(0, 31),
-      titleRows: ['Campeonato Baloncesto · Cúcuta 2026', `Asistencias · ${equipoNombre}`],
+      titleRows: ['Campeonato de Baloncesto · Cúcuta', `Asistencias · ${equipoNombre}`],
       columns: exportColumns,
       rows: eq.jugadores,
     });
@@ -287,9 +289,9 @@ export default function Asistencias() {
                     <span>{j.asistencia} de {j.totalFechas} fechas</span>
                   </div>
                   {/* Mini attendance dots */}
-                  <div className="flex gap-1.5 mt-3">
+                  <div className="flex flex-wrap gap-1.5 mt-3">
                     {j.fechas.map((f, fi) => {
-                      const played = jugadas[fi];
+                      const played = jugadas[fi] && !!f;
                       return (
                         <div
                           key={fi}
@@ -349,7 +351,7 @@ export default function Asistencias() {
                       >
                         <td className="px-4 py-2.5 text-xs font-medium">{j.nombre}</td>
                         {j.fechas.map((f, fi) => {
-                          const played = jugadas[fi];
+                          const played = jugadas[fi] && !!f;
                           return (
                             <td key={fi} className="text-center py-2.5">
                               {played ? (

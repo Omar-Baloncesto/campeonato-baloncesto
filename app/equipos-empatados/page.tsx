@@ -100,7 +100,7 @@ export default function EquiposEmpatados() {
   const handleExportExcel = async (destination: Destination) => {
     await exportEquiposEmpatadosXlsx({
       filename: buildFilename('equipos-empatados'),
-      titleRows: ['Campeonato Baloncesto · Cúcuta 2026', 'Equipos Empatados'],
+      titleRows: ['Campeonato de Baloncesto · Cúcuta', 'Equipos Empatados'],
       headers: paddedHeaders,
       grupos: tabla.grupos.map((g) => ({
         filas: g.filas.map((fila) =>

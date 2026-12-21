@@ -30,3 +30,22 @@
 .org fieldset{border:0;padding:0;margin:18px 0;min-width:0}
 .management button:focus-visible,.management :is(input,select,textarea):focus{outline:2px solid var(--m-accent);outline-offset:2px}
 @media(max-width:820px){.org-board{grid-template-columns:minmax(0,1fr)}.org-rank{position:static;max-height:none}.org-game{grid-template-columns:minmax(0,1fr) 80px}.org .org-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.org .org-grid input[type=search]{grid-column:span 2}.org select{font-size:14px;padding:8px 5px}.management dialog{max-height:90dvh;overflow:auto}}
+
+.org-wizard{max-width:920px;margin-inline:auto;grid-template-columns:minmax(0,1fr)}
+.wizard-steps,.team-count,.player-add{display:grid;gap:6px;align-items:end;grid-template-columns:repeat(3,minmax(0,1fr))}
+.wizard-steps span{border-bottom:3px solid var(--m-line);padding-block:10px}
+.wizard-steps [aria-current]{border-color:var(--m-accent);color:var(--m-text)}
+.team-count{grid-template-columns:repeat(7,minmax(0,1fr));margin-top:12px}
+.management .team-count button{padding:8px 0;font-size:18px;min-height:48px}
+.org-wizard fieldset{min-width:0;border:0;padding:0}
+.org-entry{border:1px solid var(--m-line);border-left:5px solid;border-radius:12px;padding:14px}
+.org-entry input[type=color]{padding:4px}
+.roster{padding:10px 0 0}
+.player-add{grid-template-columns:64px minmax(0,1fr) auto;margin-bottom:12px}
+.management .player-add input{padding-inline:7px}
+.game-tools{display:grid;gap:6px}
+.management .game-tools button{padding-inline:4px}
+.management .org-game{grid-template-columns:minmax(0,1fr) 92px}
+.management .org-rank span{white-space:normal;text-align:right}
+.management .org-entry details{min-width:0}
+@media(max-width:480px){.wizard-steps span{font-size:11px}.org-wizard .org-grid{grid-template-columns:1fr}.org-wizard input{min-width:0}.org-entry label:first-of-type{flex-basis:75%}}

@@ -58,7 +58,7 @@ export function roundRobin(n:number){
     const games:number[][]=[];
     for(let j=0;j<order.length/2;j++){
       const a=order[j],b=order[order.length-1-j];
-      if(a<n&&b<n)games.push(i%2?[b,a]:[a,b]);
+      if(a<n&&b<n)games.push((j===0?i:j)%2?[b,a]:[a,b]);
     }
     rounds.push(games);
     order.splice(1,0,order.pop()!);
@@ -76,4 +76,33 @@ export const manual=(book:Book)=>book.__torneo?.[0]?.[0]?.startsWith('original')
 export const blanks=(n:number)=>Array<string>(n).fill('');
 export function normalizeRows(b:Book){
   for(const rows of Object.values(b))for(const row of rows)for(let i=0;i<row.length;i++)row[i]??='';
+}
+
+// La edición importada conserva el ancho original. Los nuevos bloques se ajustan al calendario.
+export function daysIn(stats:string[][]){
+  const end=stats[3]?.indexOf("Suma P1")??-1;
+  return end>1?end-1:10;
+}
+export function attendanceDays(rows:string[][]){
+  const end=rows[2]?.indexOf("Asistencia")??-1;
+  return end>1?end-1:10;
+}
+export function parseRoster(text:string,team:string){
+  const players=text.split(/\r?\n/).filter(x=>x.trim()).map(line=>{
+    const m=/^#?(00|0|[1-9]\d?)[.\s,-]+(.+)$/.exec(line.trim());
+    if(!m)throw Error(team+" · Escribe dorsal y nombre, por ejemplo 7 Ana Pérez. Usa 0, 00 o del 1 al 99.");
+    return [m[1],m[2].trim()];
+  });
+  if(players.length>12||new Set(players.map(r=>r[0])).size!==players.length)
+    throw Error(team+" · Máximo 12 jugadores, cada uno con un dorsal distinto.");
+  return players;
+}
+export function validateExtra(p:string[][]){
+  const normal=p.map(r=>r.slice(0,4).reduce((a,v)=>a+Number(v),0));
+  if(normal[0]!==normal[1]&&p.some(r=>+r[4]>0))throw Error("Solo hay prórroga si el cuarto periodo termina en empate.");
+}
+export function disqualified(rows:string[][]){
+  const counts=new Map<string,number>();
+  for(const r of rows.slice(1))if(r[11]&&!/^RET/i.test(r[10]))counts.set(r[11],(counts.get(r[11])||0)+1);
+  return new Set([...counts].filter(([,n])=>n>=2).map(([name])=>name));
 }

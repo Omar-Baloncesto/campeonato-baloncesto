@@ -3,7 +3,7 @@ import {useState,useRef} from 'react';
 import {matches,champion,podium} from '../lib/formato';
 import {titleOf,modeOf,norm,toISO,time24,type Match,type Result,type Archive} from '../lib/competencia';
 import {sport,type Book} from '../lib/gestion-model';
-import Nuevo,{type Send} from './Nuevo';
+import Nuevo,{Roster,type Send} from './Nuevo';
 import './centro.css';
 
 const pool=String(sport)==='billar';
@@ -53,6 +53,12 @@ export default function Centro({book,archives,send,planilla}:Props){
       <div className="mg-top"><b>{win?'Campeón · '+win:'Progreso del torneo'}</b><span>{done} de {all.length} partidos</span></div>
       <progress value={done} max={all.length||1}/>
     </div>
+    {book.TablaPosiciones.some(r=>r[8]==='SORTEO PENDIENTE')&&<div className="org-card">
+      <h2>Empate al cierre de la liga</h2><p>Agotados los criterios deportivos, se requiere sorteo. Se guardará el orden en Desempates y se habilitarán los cruces.</p>
+      <button disabled={busy} onClick={async()=>{
+        if(!confirm('¿Realizar y registrar el sorteo definitivo de los equipos empatados?'))return;
+        wait(true);try{await send({action:'draw'});info('Sorteo guardado.');}catch(e){warn((e as Error).message);}finally{wait(false);}
+      }}>Sortear desempate</button></div>}
     <details className="org-card"><summary>Campeonatos anteriores · {archives.length}</summary>
       {!archives.length&&<p>Al publicar el siguiente campeonato, el actual quedará aquí con todos sus resultados.</p>}
       {archives.map(a=><div className="mg-top org-line" key={a.id}><div><b>{a.title}</b> · {a.mode}<div>{new Date(a.date).toLocaleString('es-CO')}</div></div>
@@ -60,11 +66,11 @@ export default function Centro({book,archives,send,planilla}:Props){
     </details>
     <details className="org-card"><summary>Nóminas · Añadir jugadores</summary>
       <div className="org-grid">
-        <label>Equipo<select value={team} onChange={e=>pick(e.target.value)}><option value="">Selecciona un equipo</option>
+        <label>Equipo<select value={team} onChange={e=>{pick(e.target.value);write("");}}><option value="">Selecciona un equipo</option>
           {book.EQUIPOS.slice(1).filter(t=>t[1]).map(t=><option key={t[0]} value={t[0]}>{t[1]}</option>)}</select></label>
       </div>
       {team&&<div>{book.JUGADORES.slice(1).filter(p=>p[2]===team&&p[1]).map(p=>'#'+p[3]+' '+p[1]).join(' · ')}</div>}
-      <label>Nuevos jugadores, uno por línea<textarea rows={3} placeholder="7 Ana Pérez" value={players} onChange={e=>write(e.target.value)}/></label>
+      <Roster key={team} name={team} value={players} onChange={write}/>
       <button disabled={!team||!players.trim()||busy} onClick={async()=>{
         wait(true);warn('');info('');
         try{await send({action:'roster',team,players});write('');info('Nómina actualizada.');}
@@ -82,10 +88,10 @@ export default function Centro({book,archives,send,planilla}:Props){
         </div>
         {!visible.length&&<button onClick={reset}>Sin coincidencias · Ver todos</button>}
         {visible.map(m=><div key={id(m)} className="org-game">
-          <div><span>{m.label} · {m.date||'Sin fecha'} {m.time} {m.absent&&' · '+(m.absent.startsWith('R')?'Retiro':'W.O.')}</span>
+          <div><span>{m.label} · {m.date||'Sin fecha'} {m.time} {m.absent&&' · '+(m.absent.startsWith('R')?'Inferioridad':'W.O.')}</span>
             {[m.home,m.away].map((v,i)=><div key={i} className="org-side"><strong>{v||'Por definir'}</strong><b>{m.done?m.scores[i]:'–'}</b></div>)}
           </div>
-          <button onClick={()=>open(m)}>{m.done?'Editar':m.blocked?'Programar':'Registrar'}</button>
+          <div className="game-tools">{!m.absent&&!m.blocked&&planilla&&<button className="mg-main" onClick={()=>planilla(m.key||'KO-'+m.index)}>Planilla</button>}<button onClick={()=>open(m)}>{m.done?'Editar':m.blocked?'Programar':'Registrar'}</button></div>
         </div>)}
       </div>
       <div className="org-card org-rank"><small>{pool&&book.RankingFinal[2]?.[1]?'Eliminación':pool?'Ranking de grupos':'Fase regular'}</small><h2>Clasificación</h2>
@@ -101,8 +107,9 @@ export default function Centro({book,archives,send,planilla}:Props){
           {selected.blocked?<p>Podrás registrar el resultado cuando se conozcan los dos clasificados.</p>:<>
             {['Liga','Grupos'].includes(edit.stage)&&<label>Tipo de resultado<select value={edit.absent} onChange={e=>set({...edit,absent:e.target.value})}>
               <option value="">Partido normal</option><option value="A">W.O. · Faltó {selected.home}</option><option value="B">W.O. · Faltó {selected.away}</option>
-              {pool?<option value="AB">W.O. · Faltaron ambos</option>:<><option value="RA">Retiro · {selected.home}</option><option value="RB">Retiro · {selected.away}</option></>}
+              {pool?<option value="AB">W.O. · Faltaron ambos</option>:<><option value="RA">Inferioridad · {selected.home}</option><option value="RB">Inferioridad · {selected.away}</option></>}
             </select></label>}
+            {edit.absent&&<p>{edit.absent.startsWith("R")?"Menos de dos jugadores disponibles. Introduce el marcador al detener el juego. Se conserva si el rival iba ganando y, en otro caso, se concede 2–0.":"Incomparecencia o abandono injustificado. Se concede 20–0. El segundo W.O. descalifica al equipo y anula sus resultados de liga."}</p>}
             {(!edit.absent||edit.absent.startsWith('R'))&&[selected.home,selected.away].map((team,i)=><div className="org-box" key={i}>
               <div className="mg-top"><b>{team}</b><b>{pool?'Meta '+(selected.goals?.[i]||'—'):'Total '+edit.points[i].reduce((a,v)=>a+Number(v),0)}</b></div>
               <div className="org-scores">{edit.points[i].map((v,j)=><label key={j}>{pool?j?'Entradas':'Carambolas':j===4?'Extra':'C'+(j+1)}

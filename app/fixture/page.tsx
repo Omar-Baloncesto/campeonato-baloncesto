@@ -23,7 +23,7 @@ export default function Fixture() {
   const jugado = isJugado;
 
   const estadoOf = (p: Partido) =>
-    p.wo ? 'W.O.' : p.retiro ? 'Retirada' : isJugado(p) ? 'Jugado' : 'Pendiente';
+    p.wo ? 'W.O.' : p.retiro ? 'Inferioridad' : isJugado(p) ? 'Jugado' : 'Pendiente';
 
   const exportColumns = [
     { header: 'Jornada',    cell: (p: Partido) => p.jornada,                              align: 'center' as const, width: 14 },
@@ -33,7 +33,7 @@ export default function Fixture() {
     { header: 'Marc. Local',cell: (p: Partido) => isJugado(p) ? p.marcadorLocal : '',     align: 'center' as const, width: 14 },
     { header: 'Marc. Vis.', cell: (p: Partido) => isJugado(p) ? p.marcadorVisitante : '', align: 'center' as const, width: 14 },
     { header: 'Visitante',  cell: (p: Partido) => p.visitante,                            align: 'left'   as const, width: 28 },
-    { header: 'W.O./Ret.',  cell: (p: Partido) => p.wo ? 'W.O.' : p.retiro ? 'Retirada' : '', align: 'center' as const, width: 12 },
+    { header: 'W.O./Ret.',  cell: (p: Partido) => p.wo ? 'W.O.' : p.retiro ? 'Inferioridad' : '', align: 'center' as const, width: 12 },
     { header: 'Equipo Ausente', cell: (p: Partido) => p.equipoAusente,                    align: 'left'   as const, width: 24 },
     { header: 'Estado',     cell: estadoOf,                                                align: 'center' as const, width: 18 },
   ];
@@ -64,7 +64,7 @@ export default function Fixture() {
     await exportTableXlsx({
       filename: buildFilename(`fixture${jornada === 'Todos' ? '' : '-j' + jornada}`),
       sheetName: 'Fixture',
-      titleRows: ['Campeonato Baloncesto · Cúcuta 2026', `Fixture${subtitleSuffix}`],
+      titleRows: ['Campeonato de Baloncesto · Cúcuta', `Fixture${subtitleSuffix}`],
       columns: exportColumns,
       rows: filtrados,
     });
@@ -209,11 +209,11 @@ function DefaultBanner({ kind, equipoAusente }: { kind: 'wo' | 'retiro'; equipoA
           isRetiro ? 'bg-amber-500/15 text-amber-400' : 'bg-red-500/15 text-red-400'
         }`}
       >
-        {isRetiro ? 'Retirada' : 'W.O.'}
+        {isRetiro ? 'Inferioridad' : 'W.O.'}
       </span>
       {equipoAusente && (
         <span className="text-text-muted">
-          {isRetiro ? 'Equipo retirado:' : 'Equipo ausente:'}{' '}
+          {isRetiro ? 'Equipo en inferioridad' : 'Equipo ausente:'}{' '}
           <span className="text-text-primary font-semibold">{equipoAusente}</span>
         </span>
       )}

@@ -292,9 +292,9 @@ export default function BracketPage() {
             fetchRange('L22:R23'),
           ]);
           if (signal.aborted) return;
-          const piD = readCell(piDate) || '16/05/2026';
-          const sD = readCell(semiDate) || '23/05/2026';
-          const fD = readCell(finalDate) || '30/05/2026';
+          const piD = readCell(piDate) || 'Por programar';
+          const sD = readCell(semiDate) || 'Por programar';
+          const fD = readCell(finalDate) || 'Por programar';
 
           // The sheet is the source of truth for the visual order — the Apps
           // Script `ConformarSemifinalDesdePlayIn` writes the semifinals in
@@ -310,8 +310,8 @@ export default function BracketPage() {
             fetchRange('L13:R14'),
           ]);
           if (signal.aborted) return;
-          const sD = readCell(semiDate) || '16/05/2026';
-          const fD = readCell(finalDate) || '23/05/2026';
+          const sD = readCell(semiDate) || 'Por programar';
+          const fD = readCell(finalDate) || 'Por programar';
           setSemis([parseMatch(s1, sD), parseMatch(s2, sD)]);
           setFinalMatch(parseMatch(fin, fD));
         }
@@ -336,7 +336,7 @@ export default function BracketPage() {
 
   const handleExportPdf = async (destination: "download" | "whatsapp" | "share") => {
     await exportVisualPdf({
-      title: 'Campeonato Baloncesto · Cúcuta 2026',
+      title: 'Campeonato de Baloncesto · Cúcuta',
       subtitle: 'Fase eliminatoria · Bracket',
       filename: buildFilename('bracket'),
       elementId: 'bracket-export-root',
@@ -398,7 +398,7 @@ export default function BracketPage() {
     await exportTableXlsx({
       filename: buildFilename('bracket'),
       sheetName: 'Bracket',
-      titleRows: ['Campeonato Baloncesto · Cúcuta 2026', 'Fase eliminatoria · Bracket'],
+      titleRows: ['Campeonato de Baloncesto · Cúcuta', 'Fase eliminatoria · Bracket'],
       columns,
       rows,
       destination,
@@ -430,7 +430,7 @@ export default function BracketPage() {
           <span role="img" aria-label="trofeo">🏆</span> Fase Eliminatoria
         </h2>
         <p className="text-[13px] tracking-[0.25em] text-text-muted uppercase">
-          Campeonato de Baloncesto · 2026
+          Campeonato de Baloncesto
         </p>
       </div>
 

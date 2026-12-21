@@ -221,7 +221,9 @@ export async function exportPuntosJugadoresPdf(
   const { default: jsPDF } = await import('jspdf');
   const autoTable = (await import('jspdf-autotable')).default;
 
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const days=opts.fechasDates.length;
+  const indices=opts.fechasDates.map((_,i)=>i);
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: days>10?'a3':'a4' });
   const pageW = doc.internal.pageSize.getWidth();   // 297
   const pageH = doc.internal.pageSize.getHeight();  // 210
   const marginX = 8;
@@ -238,15 +240,15 @@ export async function exportPuntosJugadoresPdf(
       styles: { fillColor: PJ_NAME_HDR, textColor: PJ_HDR_TEXT, fontStyle: 'bold', halign: 'center', valign: 'middle', fontSize: 9 },
     },
     {
-      content: 'PUNTOS DE 1', colSpan: 11,
+      content: 'PUNTOS DE 1', colSpan: days+1,
       styles: { fillColor: PJ_P1_HDR, textColor: PJ_HDR_TEXT, fontStyle: 'bold', halign: 'center', fontSize: 9 },
     },
     {
-      content: 'PUNTOS DE 2', colSpan: 11,
+      content: 'PUNTOS DE 2', colSpan: days+1,
       styles: { fillColor: PJ_P2_HDR, textColor: PJ_HDR_TEXT, fontStyle: 'bold', halign: 'center', fontSize: 9 },
     },
     {
-      content: 'PUNTOS DE 3', colSpan: 11,
+      content: 'PUNTOS DE 3', colSpan: days+1,
       styles: { fillColor: PJ_P3_HDR, textColor: PJ_HDR_TEXT, fontStyle: 'bold', halign: 'center', fontSize: 9 },
     },
     {
@@ -269,11 +271,11 @@ export async function exportPuntosJugadoresPdf(
     styles: { fillColor: PJ_SUMA_HDR, textColor: PJ_HDR_TEXT, fontStyle: 'bold', halign: 'center', fontSize: 7.5 },
   });
   const head2: CellDef[] = [
-    ...[0,1,2,3,4,5,6,7,8,9].map((i) => fechaCell('P1', i)),
+    ...indices.map((i) => fechaCell('P1', i)),
     totCell(),
-    ...[0,1,2,3,4,5,6,7,8,9].map((i) => fechaCell('P2', i)),
+    ...indices.map((i) => fechaCell('P2', i)),
     totCell(),
-    ...[0,1,2,3,4,5,6,7,8,9].map((i) => fechaCell('P3', i)),
+    ...indices.map((i) => fechaCell('P3', i)),
     totCell(),
   ];
 
@@ -317,11 +319,11 @@ export async function exportPuntosJugadoresPdf(
       content: 'TOTAL',
       styles: { fillColor: PJ_TOTAL_BG, textColor: PJ_TOTAL_ACC, fontStyle: 'bold', halign: 'left', fontSize: 9 },
     } as CellDef,
-    ...[0,1,2,3,4,5,6,7,8,9].map((i) => totalCell(sumBy((j) => j.p1[i] || 0), PJ_P1_HDR)),
+    ...indices.map((i) => totalCell(sumBy((j) => j.p1[i] || 0), PJ_P1_HDR)),
     totalCell(sumBy((j) => j.sumaP1), PJ_SUMA_HDR),
-    ...[0,1,2,3,4,5,6,7,8,9].map((i) => totalCell(sumBy((j) => j.p2[i] || 0), PJ_P2_HDR)),
+    ...indices.map((i) => totalCell(sumBy((j) => j.p2[i] || 0), PJ_P2_HDR)),
     totalCell(sumBy((j) => j.sumaP2), PJ_SUMA_HDR),
-    ...[0,1,2,3,4,5,6,7,8,9].map((i) => totalCell(sumBy((j) => j.p3[i] || 0), PJ_P3_HDR)),
+    ...indices.map((i) => totalCell(sumBy((j) => j.p3[i] || 0), PJ_P3_HDR)),
     totalCell(sumBy((j) => j.sumaP3), PJ_SUMA_HDR),
     totalCell(sumBy((j) => j.subtotal), PJ_SUB_HDR),
   ]];
@@ -332,13 +334,8 @@ export async function exportPuntosJugadoresPdf(
   // name=32, narrow=6.6, tot=9, sub=11 → 32 + 30*6.6 + 3*9 + 11 = 32 + 198 + 27 + 11 = 268mm.
   const columnStyles: Record<number, { cellWidth: number }> = {};
   columnStyles[0] = { cellWidth: 32 };
-  for (let i = 1; i <= 10; i++)  columnStyles[i]     = { cellWidth: 6.6 };
-  columnStyles[11] = { cellWidth: 9 };
-  for (let i = 12; i <= 21; i++) columnStyles[i]     = { cellWidth: 6.6 };
-  columnStyles[22] = { cellWidth: 9 };
-  for (let i = 23; i <= 32; i++) columnStyles[i]     = { cellWidth: 6.6 };
-  columnStyles[33] = { cellWidth: 9 };
-  columnStyles[34] = { cellWidth: 11 };
+  for(let i=1;i<=3*(days+1);i++)columnStyles[i]={cellWidth:i%(days+1)===0?10:Math.min(9,(pageW-96)/(3*days))};
+  columnStyles[3*(days+1)+1]={cellWidth:14};
 
   autoTable(doc, {
     head: [head1, head2],
@@ -1491,7 +1488,6 @@ export async function exportJugadoresPdf(
   const rowsPerPage = Math.max(1, Math.floor((usableH + gapY) / (cardH + gapY)));
   const perPage = cols * rowsPerPage;
 
-
   const title = opts.title ?? SITE_TITLE;
   const subtitle = opts.subtitle;
   const generatedAt = formatDateTime(new Date());
@@ -1695,15 +1691,14 @@ function drawJugadorCard(
     const tilesY = asisTopY + 3;
     const tileGap = 0.8;
     const tilesAreaW = w - 6;
-    const tileW = (tilesAreaW - tileGap * 9) / 10;
+    const tileW = (tilesAreaW - tileGap * (player.fechas.length-1)) / player.fechas.length;
     const tileH = Math.min(6.5, cardH_tile_fallback(y, h, tilesY));
-    const totalFechas = player.totalFechas ?? 0;
 
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < player.fechas.length; i++) {
       const tx = x + 3 + i * (tileW + tileGap);
       const ty = tilesY;
       const f = player.fechas?.[i] ?? '';
-      const played = i < totalFechas;
+      const played = !!f;
 
       // Tile background.
       let fillColor: RGB;
@@ -2021,7 +2016,7 @@ export async function exportAsistenciasPdf(
       content: 'JUGADOR',
       styles: { fillColor: AS_HDR_BG, textColor: AS_HDR_TEXT, fontStyle: 'bold', halign: 'center', fontSize: 9 },
     },
-    ...[0,1,2,3,4,5,6,7,8,9].map(dateHeaderCell),
+    ...opts.fechas.map((_,i)=>dateHeaderCell(i)),
     { content: 'ASIST.',  styles: { fillColor: AS_HDR_BG, textColor: AS_HDR_TEXT, fontStyle: 'bold', halign: 'center', fontSize: 8 } },
     { content: 'FECHAS',  styles: { fillColor: AS_HDR_BG, textColor: AS_HDR_TEXT, fontStyle: 'bold', halign: 'center', fontSize: 8 } },
     { content: 'FRACC.',  styles: { fillColor: AS_HDR_BG, textColor: AS_HDR_TEXT, fontStyle: 'bold', halign: 'center', fontSize: 8 } },
@@ -2061,11 +2056,9 @@ export async function exportAsistenciasPdf(
   // leaving a little slack for padding.
   const columnStyles: Record<number, { cellWidth: number }> = {};
   columnStyles[0] = { cellWidth: 50 };
-  for (let i = 1; i <= 10; i++) columnStyles[i] = { cellWidth: 13 };
-  columnStyles[11] = { cellWidth: 14 };
-  columnStyles[12] = { cellWidth: 14 };
-  columnStyles[13] = { cellWidth: 16 };
-  columnStyles[14] = { cellWidth: 16 };
+  const days=opts.fechas.length;
+  for(let i=1;i<=days;i++)columnStyles[i]={cellWidth:Math.min(18,163/days)};
+  for(let i=1;i<=4;i++)columnStyles[days+i]={cellWidth:16};
 
   autoTable(doc, {
     head,
@@ -2087,7 +2080,7 @@ export async function exportAsistenciasPdf(
     didDrawCell: (data) => {
       if (data.section !== 'body') return;
       const col = data.column.index;
-      if (col < 1 || col > 10) return;
+      if (col < 1 || col > days) return;
       const rowIdx = data.row.index;
       const fechaIdx = col - 1;
       const player = opts.jugadores[rowIdx];
@@ -2095,6 +2088,7 @@ export async function exportAsistenciasPdf(
       const played = opts.jugadas[fechaIdx];
       if (!played) return;
       const f = player.fechas[fechaIdx];
+      if(!f)return;
       const cell = data.cell;
       const cx = cell.x + cell.width / 2;
       const cy = cell.y + cell.height / 2;

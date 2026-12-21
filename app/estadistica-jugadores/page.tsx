@@ -1,4 +1,5 @@
 'use client';
+import {daysIn} from '../lib/competencia';
 import { useEffect, useMemo, useState } from 'react';
 import { getTeamColor, isWhiteTeam } from '../lib/constants';
 import { useTeams } from '../components/TeamColorsProvider';
@@ -14,23 +15,13 @@ import { exportTableXlsx } from '../lib/export-excel';
 // Block layout per team: 1 blank + 1 title ("Equipo: ...") + 2 header rows + 12 player rows + blank
 // Teams are found dynamically by scanning for "Equipo:" title rows.
 //
-// Column mapping (0-indexed):
-//   A  (0)     = Jugador
-//   B-K (1-10) = P1 F1..F10  (yellow)
-//   L  (11)    = Suma P1      (green)
-//   M-V(12-21) = P2 F1..F10  (blue)
-//   W  (22)    = Suma P2      (green)
-//   X-AG(23-32)= P3 F1..F10  (pink)
-//   AH (33)    = Suma P3      (green)
-//   AI (34)    = Subtotal     (brick/orange)
-
 async function fetchSheetRows(sheet:string, range:string):Promise<string[][]> {
   const response = await fetch('/api/sheets?' + new URLSearchParams({sheet,range}));
   if (!response.ok) throw Error('No se pudieron leer los datos');
   return (await response.json()).data;
 }
 
-const FECHAS_LABELS = ['F1','F2','F3','F4','F5','F6','F7','F8','F9','F10'];
+
 
 
 interface JugadorDetalle {
@@ -129,7 +120,7 @@ export default function EstadisticaJugadores() {
     setLoading(true);
     setError(false);
     Promise.all([
-      fetchSheetRows('EstadisticasJugadores', 'A1:AI200'),
+      fetchSheetRows('EstadisticasJugadores', 'A1:BG200'),
       fetchSheetRows('FIXTURE', 'A1:G200'),
     ])
       .then(([rows, fixtureRows]) => {
@@ -158,7 +149,8 @@ export default function EstadisticaJugadores() {
             jornadaDates.set(jornada, parseDateDM(fecha));
           }
         });
-        setFechasDates(Array.from({ length: 10 }, (_, i) => jornadaDates.get(String(i + 1)) || ''));
+        const days=daysIn(rows),step=days+1;
+        setFechasDates(Array.from({ length: days }, (_, i) => jornadaDates.get(String(i + 1)) || ''));
 
         // Dynamically find team title rows ("Equipo: ...")
         const teamTitleIndices: number[] = [];
@@ -186,13 +178,13 @@ export default function EstadisticaJugadores() {
             .slice(0, 12)
             .map(r => ({
               nombre: (r[0] || '').trim(),
-              p1:       [1,2,3,4,5,6,7,8,9,10].map(i => parseNum(r[i])),
-              sumaP1:   parseNum(r[11]),
-              p2:       [12,13,14,15,16,17,18,19,20,21].map(i => parseNum(r[i])),
-              sumaP2:   parseNum(r[22]),
-              p3:       [23,24,25,26,27,28,29,30,31,32].map(i => parseNum(r[i])),
-              sumaP3:   parseNum(r[33]),
-              subtotal: parseNum(r[34]),
+              p1: Array.from({length:days},(_,i)=>parseNum(r[i+1])),
+              sumaP1: parseNum(r[step]),
+              p2: Array.from({length:days},(_,i)=>parseNum(r[step+i+1])),
+              sumaP2: parseNum(r[2*step]),
+              p3: Array.from({length:days},(_,i)=>parseNum(r[2*step+i+1])),
+              sumaP3: parseNum(r[3*step]),
+              subtotal: parseNum(r[3*step+1]),
             }));
           return { nombre: '', jugadores };
         });
@@ -204,10 +196,10 @@ export default function EstadisticaJugadores() {
   };
 
   useEffect(() => {
-    fetchData();
+    const initial=window.setTimeout(fetchData,0);
     // Auto-refresh every 5 minutes so new players added in Google Sheets appear automatically
     const interval = setInterval(fetchData, 5 * 60 * 1000);
-    return () => clearInterval(interval);
+    return () => {clearTimeout(initial);clearInterval(interval);};
   }, []);
 
   const C = makeColors(isLight);
@@ -246,21 +238,24 @@ export default function EstadisticaJugadores() {
     return d ? `F${i + 1} (${d})` : `F${i + 1}`;
   };
 
+  const stride=fechasDates.length+1;
+  const indices=fechasDates.map((_,i)=>i);
+  const FECHAS_LABELS=indices.map(i=>'F'+(i+1));
   const exportColumns = [
     { header: 'Jugador', cell: (r: FlatRow) => r.jugador, align: 'left' as const, width: 28 },
-    ...[0,1,2,3,4,5,6,7,8,9].map((i) => ({
+    ...indices.map((i) => ({
       header: `P1 ${fechaHeader(i)}`, cell: (r: FlatRow) => r.values[i] || 0, align: 'center' as const, width: 12,
     })),
-    { header: 'Σ P1', cell: (r: FlatRow) => r.values[10] || 0, align: 'center' as const, width: 12 },
-    ...[0,1,2,3,4,5,6,7,8,9].map((i) => ({
-      header: `P2 ${fechaHeader(i)}`, cell: (r: FlatRow) => r.values[11 + i] || 0, align: 'center' as const, width: 12,
+    { header: 'Σ P1', cell: (r: FlatRow) => r.values[stride-1] || 0, align: 'center' as const, width: 12 },
+    ...indices.map((i) => ({
+      header: `P2 ${fechaHeader(i)}`, cell: (r: FlatRow) => r.values[stride + i] || 0, align: 'center' as const, width: 12,
     })),
-    { header: 'Σ P2', cell: (r: FlatRow) => r.values[21] || 0, align: 'center' as const, width: 12 },
-    ...[0,1,2,3,4,5,6,7,8,9].map((i) => ({
-      header: `P3 ${fechaHeader(i)}`, cell: (r: FlatRow) => r.values[22 + i] || 0, align: 'center' as const, width: 12,
+    { header: 'Σ P2', cell: (r: FlatRow) => r.values[2*stride-1] || 0, align: 'center' as const, width: 12 },
+    ...indices.map((i) => ({
+      header: `P3 ${fechaHeader(i)}`, cell: (r: FlatRow) => r.values[2*stride + i] || 0, align: 'center' as const, width: 12,
     })),
-    { header: 'Σ P3',     cell: (r: FlatRow) => r.values[32] || 0, align: 'center' as const, width: 12 },
-    { header: 'Subtotal', cell: (r: FlatRow) => r.values[33] || 0, align: 'center' as const, width: 14 },
+    { header: 'Σ P3',     cell: (r: FlatRow) => r.values[3*stride-1] || 0, align: 'center' as const, width: 12 },
+    { header: 'Subtotal', cell: (r: FlatRow) => r.values[3*stride] || 0, align: 'center' as const, width: 14 },
   ];
 
   const equipoNombre = eq?.nombre ?? '';
@@ -291,7 +286,7 @@ export default function EstadisticaJugadores() {
     await exportTableXlsx({
       filename: buildFilename(`puntos-jugadores-${equipoNombre || 'equipo'}`),
       sheetName: (equipoNombre || 'Equipo').substring(0, 31),
-      titleRows: ['Campeonato Baloncesto · Cúcuta 2026', `Puntos de jugadores · ${equipoNombre}`],
+      titleRows: ['Campeonato de Baloncesto · Cúcuta', `Puntos de jugadores · ${equipoNombre}`],
       columns: exportColumns,
       rows: activeRows,
     });
@@ -377,17 +372,17 @@ export default function EstadisticaJugadores() {
                     </th>
 
                     {/* PUNTOS DE 1 */}
-                    <th colSpan={11} className="text-center py-2 font-bold tracking-widest text-[11px] uppercase"
+                    <th colSpan={stride} className="text-center py-2 font-bold tracking-widest text-[11px] uppercase"
                       style={{ background: C.p1.hdr, borderLeft: `3px solid ${C.p1.bdr}`, color: C.p1.txt }}>
                       {C.p1.label}
                     </th>
                     {/* PUNTOS DE 2 */}
-                    <th colSpan={11} className="text-center py-2 font-bold tracking-widest text-[11px] uppercase"
+                    <th colSpan={stride} className="text-center py-2 font-bold tracking-widest text-[11px] uppercase"
                       style={{ background: C.p2.hdr, borderLeft: `3px solid ${C.p2.bdr}`, color: C.p2.txt }}>
                       {C.p2.label}
                     </th>
                     {/* PUNTOS DE 3 */}
-                    <th colSpan={11} className="text-center py-2 font-bold tracking-widest text-[11px] uppercase"
+                    <th colSpan={stride} className="text-center py-2 font-bold tracking-widest text-[11px] uppercase"
                       style={{ background: C.p3.hdr, borderLeft: `3px solid ${C.p3.bdr}`, color: C.p3.txt }}>
                       {C.p3.label}
                     </th>
@@ -542,7 +537,7 @@ export default function EstadisticaJugadores() {
                     </td>
 
                     {/* P1 totals */}
-                    {[0,1,2,3,4,5,6,7,8,9].map(i => {
+                    {indices.map(i => {
                       const sum = eq.jugadores.reduce((s, j) => s + (j.p1[i] || 0), 0);
                       return (
                         <td key={`tP1-${i}`} className="text-center px-0 py-3 font-bold"
@@ -557,7 +552,7 @@ export default function EstadisticaJugadores() {
                     </td>
 
                     {/* P2 totals */}
-                    {[0,1,2,3,4,5,6,7,8,9].map(i => {
+                    {indices.map(i => {
                       const sum = eq.jugadores.reduce((s, j) => s + (j.p2[i] || 0), 0);
                       return (
                         <td key={`tP2-${i}`} className="text-center px-0 py-3 font-bold"
@@ -572,7 +567,7 @@ export default function EstadisticaJugadores() {
                     </td>
 
                     {/* P3 totals */}
-                    {[0,1,2,3,4,5,6,7,8,9].map(i => {
+                    {indices.map(i => {
                       const sum = eq.jugadores.reduce((s, j) => s + (j.p3[i] || 0), 0);
                       return (
                         <td key={`tP3-${i}`} className="text-center px-0 py-3 font-bold"

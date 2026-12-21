@@ -86,15 +86,15 @@ export default function Estadisticas() {
   }, []);
 
   useEffect(() => {
-    fetchData();
-    return () => { abortRef.current?.abort(); };
+    const initial=window.setTimeout(fetchData,0);
+    return () => { clearTimeout(initial);abortRef.current?.abort(); };
   }, [fetchData]);
 
   const ordenados = useMemo(() => {
     const norm = normalizeText(searchTerm);
     return [...jugadores]
       .filter((j) => j.nombre && (!searchTerm || normalizeText(j.nombre).includes(norm)))
-      .sort((a, b) => parseFloat(b[orden]) - parseFloat(a[orden]));
+      .sort((a, b) => Number(b[orden].replace(',','.')) - Number(a[orden].replace(',','.')));
   }, [jugadores, orden, searchTerm]);
 
   const medalClass = (i: number) =>
@@ -108,7 +108,7 @@ export default function Estadisticas() {
     { header: 'Jugador',    cell: (r: Ranked) => r.nombre,                      align: 'left'   as const, width: 40 },
     { header: 'Puntos',     cell: (r: Ranked) => Number(r.totalPuntos) || 0,    align: 'center' as const, width: 18 },
     { header: 'Asistencias',cell: (r: Ranked) => Number(r.asistencias) || 0,    align: 'center' as const, width: 22 },
-    { header: 'Promedio',   cell: (r: Ranked) => Number(r.promedio) || 0,       align: 'center' as const, width: 18 },
+    { header: 'Promedio',   cell: (r: Ranked) => Number(r.promedio.replace(',','.')) || 0,       align: 'center' as const, width: 18 },
   ];
 
   const handleExportPdf = async (destination: "download" | "whatsapp" | "share") => {
@@ -129,7 +129,7 @@ export default function Estadisticas() {
     await exportTableXlsx({
       filename: buildFilename('estadisticas'),
       sheetName: 'Estadísticas',
-      titleRows: ['Campeonato Baloncesto · Cúcuta 2026', 'Estadísticas'],
+      titleRows: ['Campeonato de Baloncesto · Cúcuta', 'Estadísticas'],
       columns: exportColumns,
       rows: ranked,
       destination,

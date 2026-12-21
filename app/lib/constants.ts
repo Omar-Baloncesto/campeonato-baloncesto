@@ -137,18 +137,22 @@ export function teamSwatch(nameOrId: string): {
 }
 
 export function getTeamColor(nameOrId: string): string {
+  const live=sheetColorOf(nameOrId);
+  if(live)return /^#(?:fff|ffffff)$/i.test(live)?'#CCCCCC':live;
   const team = TEAMS[nameOrId] || TEAM_BY_NAME[nameOrId];
   if (team) return team.safeColor;
   return sheetColorOf(nameOrId) || '#888888';
 }
 
 export function getTeamColorRaw(nameOrId: string): string {
+  if(sheetColorOf(nameOrId))return sheetColorOf(nameOrId)!;
   const team = TEAMS[nameOrId] || TEAM_BY_NAME[nameOrId];
   if (team) return team.color;
   return sheetColorOf(nameOrId) || '#888888';
 }
 
 export function isWhiteTeam(nameOrId: string): boolean {
+  if(sheetColorOf(nameOrId))return /^#(?:fff|ffffff)$/i.test(sheetColorOf(nameOrId)!);
   const team = TEAMS[nameOrId] || TEAM_BY_NAME[nameOrId];
   if (team) return team.color === '#FFFFFF';
   const c = sheetColorOf(nameOrId);

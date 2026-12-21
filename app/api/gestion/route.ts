@@ -3,8 +3,8 @@ import {revalidatePath} from 'next/cache';
 import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 import {connected,readState,sport,commit,rpc,type Book} from '../../lib/torneo-db';
 import {randomUUID} from 'node:crypto';
-import {start,matches,result,sync,addPlayers} from '../../lib/formato';
-import {apply} from '../../lib/recalcular';
+import {start,matches,result,sync,addPlayers,playoffSheet} from '../../lib/formato';
+import {apply,positions} from '../../lib/recalcular';
 
 const cookie='gestion_'+sport;
 const password=process.env.TORNEO_ADMIN_PASSWORD;
@@ -66,13 +66,17 @@ export async function PATCH(req:NextRequest){
     try{
       const action=input.edit.action;
       if(action==='new')start(book,input.edit.setup,randomUUID());
-      else if(action==='restore'){
+      else if(action==='draw'){
+        if(!book.TablaPosiciones.some(r=>r[8]==='SORTEO PENDIENTE'))throw Error('No hay sorteos pendientes.');
+        positions(book,true);sync(book);
+      }else if(action==='restore'){
         const copy=await rpc<Book>('recuperar',{id:input.edit.id});
         if(!copy?.__torneo?.[0])throw Error('No se encontró el campeonato.');
         for(const key of Object.keys(book))if(key!=='Visitas'&&copy[key])book[key]=copy[key];
         book.__torneo[0][0]=copy.__torneo[0][0].startsWith('original')?'original-'+randomUUID():randomUUID();
       }else if(action==='score')result(book,input.edit.result);
       else if(action==='roster')addPlayers(book,input.edit.team,input.edit.players);
+      else if(input.edit.planilla?.partido?.startsWith('KO-'))playoffSheet(book,input.edit.planilla);
       else apply(book,input.edit);
       if(!action||action==='score')sync(book);
     }catch(e){
