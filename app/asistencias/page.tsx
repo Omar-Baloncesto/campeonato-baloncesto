@@ -1,4 +1,5 @@
 'use client';
+import {fetchSheet} from '../lib/consulta';
 import {attendanceDays} from '../lib/competencia';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTeams } from '../components/TeamColorsProvider';
@@ -52,8 +53,8 @@ export default function Asistencias() {
 
     setLoading(true);
     Promise.all([
-      fetch('/api/sheets?sheet=AsistenciasJugadores', { signal }).then(r => r.json()),
-      fetch('/api/sheets?sheet=FIXTURE', { signal }).then(r => r.json()),
+      fetchSheet('/api/sheets?sheet=AsistenciasJugadores', { signal }).then(r => r.json()),
+      fetchSheet('/api/sheets?sheet=FIXTURE', { signal }).then(r => r.json()),
     ])
       .then(([data, fixtureData]) => {
         if (signal.aborted) return;

@@ -32,8 +32,10 @@ export async function readState(seccion:string|null=null):Promise<State> {
   return data;
 }
 
-export async function rowsFor(name:string, range?:string):Promise<string[][]> {
-  const rows=(await readState(name)).sections[0].rows;
+export async function rowsFor(name:string, range?:string,id:string|null=null):Promise<string[][]|null> {
+  const rows=process.env.TORNEO_DB_PASSWORD?await rpc<string[][]|null>('consulta',{id,name}):
+    id?null:(await readState(name)).sections[0].rows;
+  if(!rows)return null;
   if(!range) return rows;
   const m=/^([A-Z]+)(\d+)?(?::([A-Z]+)(\d+)?)?$/.exec(range.toUpperCase());
   if(!m) throw Error('Rango no admitido');

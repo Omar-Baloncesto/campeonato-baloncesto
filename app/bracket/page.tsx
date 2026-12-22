@@ -1,4 +1,5 @@
 'use client';
+import {fetchSheet} from '../lib/consulta';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
@@ -267,7 +268,7 @@ export default function BracketPage() {
       try {
         // Use server-side API route instead of exposing API key
         const fetchRange = async (range: string) => {
-          const res = await fetch(
+          const res = await fetchSheet(
             `/api/sheets?sheet=TablaPosiciones&range=${encodeURIComponent(range)}`,
             { signal }
           );

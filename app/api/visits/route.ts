@@ -1,4 +1,4 @@
-import { connected, rowsFor, rpc } from '../../lib/torneo-db';
+import { connected, readState, rpc } from '../../lib/torneo-db';
 import { NextResponse } from 'next/server';
 import { recordVisit, readVisitRows } from '../../lib/sheets';
 import { verifyToken } from '../../lib/admin-auth';
@@ -32,7 +32,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ success: false, error: 'unauthorized' }, { status: 401 });
   }
 
-  const rows = connected ? await rowsFor('Visitas') : await readVisitRows();
+  const rows = connected ? (await readState('Visitas')).sections[0].rows : await readVisitRows();
   const dataRows = rows.length > 0 && rows[0][0]?.toLowerCase().includes('timestamp')
     ? rows.slice(1)
     : rows;

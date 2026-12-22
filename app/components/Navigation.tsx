@@ -1,4 +1,5 @@
 'use client';
+import {useEdition} from './Torneos';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -6,6 +7,7 @@ import { NAV_ITEMS } from '../lib/constants';
 
 export default function Navigation() {
   const pathname = usePathname();
+  const {suffix}=useEdition();
 
   return (
     <nav
@@ -18,7 +20,7 @@ export default function Navigation() {
           return (
             <Link
               key={item.href}
-              href={item.href}
+              href={item.href+suffix}
               className={`
                 relative px-3 py-2.5 text-[13px] whitespace-nowrap rounded-t-lg
                 flex items-center gap-1.5 transition-all duration-200

@@ -1,4 +1,5 @@
 'use client';
+import {fetchSheet} from '../lib/consulta';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getTeamColor, isWhiteTeam } from '../lib/constants';
 import { useTeams } from '../components/TeamColorsProvider';
@@ -35,7 +36,7 @@ export default function EstadisticasEquipos() {
     abortRef.current = controller;
     const { signal } = controller;
 
-    fetch('/api/sheets?sheet=PuntosJugadores', { signal })
+    fetchSheet('/api/sheets?sheet=PuntosJugadores', { signal })
       .then(r => r.json())
       .then(data => {
         if (signal.aborted) return;

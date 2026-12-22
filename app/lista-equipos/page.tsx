@@ -1,4 +1,5 @@
 'use client';
+import {fetchSheet} from '../lib/consulta';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getTeamColor, teamSwatch } from '../lib/constants';
 import { useTeamColorsVersion } from '../components/TeamColorsProvider';
@@ -62,8 +63,8 @@ export default function ListaEquipos() {
     const { signal } = controller;
 
     Promise.all([
-      fetch('/api/sheets?sheet=ListaEquipos', { signal }).then((r) => r.json()),
-      fetch('/api/sheets?sheet=FIXTURE', { signal }).then((r) => r.json()),
+      fetchSheet('/api/sheets?sheet=ListaEquipos', { signal }).then((r) => r.json()),
+      fetchSheet('/api/sheets?sheet=FIXTURE', { signal }).then((r) => r.json()),
     ])
       .then(([listaJson, fixtureJson]) => {
         if (signal.aborted) return;

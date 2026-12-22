@@ -4,7 +4,7 @@ export type Entry={name:string;partner:string;category:string;goal:number;city:s
 export type Setup={title:string;mode:string;start:string;time:string;duration:number;days:number;size:number;
   limit:number;seconds:number;legs:number;teams:Entry[]};
 export type Result={stage:string;index:number;points:string[][];absent:string;date:string;time:string;clear?:boolean};
-export type Archive={id:string;title:string;date:string;mode:string};
+export type Archive={id:string;title:string;date:string|null;mode:string;revision:number;trash:boolean;active:boolean};
 export type Match={stage:string;index:number;label:string;home:string;away:string;date:string;time:string;
   scores:string[];points:string[][];done:boolean;blocked?:boolean;absent?:string;goals?:string[];key?:string};
 

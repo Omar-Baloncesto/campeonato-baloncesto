@@ -1,4 +1,5 @@
 'use client';
+import {fetchSheet} from '../lib/consulta';
 import {attendanceDays} from '../lib/competencia';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTeams } from '../components/TeamColorsProvider';
@@ -92,7 +93,7 @@ export default function Jugadores() {
 
     setLoading(true);
     setError(false);
-    fetch('/api/sheets?sheet=JUGADORES', { signal })
+    fetchSheet('/api/sheets?sheet=JUGADORES', { signal })
       .then(r => r.json())
       .then(data => {
         if (signal.aborted) return;
@@ -139,8 +140,8 @@ export default function Jugadores() {
 
     try {
       const [ptsRes, attRes] = await Promise.all([
-        fetch('/api/sheets?sheet=PuntosJugadores', { signal }).then(r => r.json()),
-        fetch('/api/sheets?sheet=AsistenciasJugadores', { signal }).then(r => r.json()),
+        fetchSheet('/api/sheets?sheet=PuntosJugadores', { signal }).then(r => r.json()),
+        fetchSheet('/api/sheets?sheet=AsistenciasJugadores', { signal }).then(r => r.json()),
       ]);
 
       if (signal.aborted) return;
@@ -242,8 +243,8 @@ export default function Jugadores() {
     // Fetch points + attendance once and map each filtered player to its
     // full stats block so the PDF mirrors the expanded web card.
     const [ptsRes, attRes] = await Promise.all([
-      fetch('/api/sheets?sheet=PuntosJugadores').then((r) => r.json()),
-      fetch('/api/sheets?sheet=AsistenciasJugadores').then((r) => r.json()),
+      fetchSheet('/api/sheets?sheet=PuntosJugadores').then((r) => r.json()),
+      fetchSheet('/api/sheets?sheet=AsistenciasJugadores').then((r) => r.json()),
     ]);
 
     const ptsRows: string[][] = ptsRes.success && Array.isArray(ptsRes.data) ? ptsRes.data : [];

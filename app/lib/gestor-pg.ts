@@ -46,8 +46,18 @@ export async function queryTorneo<T>(name:string,args:Record<string,unknown>):Pr
   await connection();
   const queries:Record<string,[string,unknown[]]>={
     leer:['select public.torneo_leer($1,$2) as valor',[args.deporte,args.seccion]],
-    archivo:["select coalesce(jsonb_agg(jsonb_build_object('id',id::text,'title',titulo,'mode',modalidad,'date',fecha) order by id desc),'[]'::jsonb) as valor from campeonato.ediciones",[]],
-    recuperar:['select libro as valor from campeonato.ediciones where id=$1',[args.id]],
+    archivo:[`with actual as (select datos#>>'{0,0}' as id,datos#>>'{0,1}' as titulo, datos#>>'{0,2}' as modalidad,version from campeonato.secciones where nombre='__torneo'),
+  lista as (select id,titulo,modalidad,version as revision,false as papelera,true as activo,null::timestamptz as fecha from actual where id<>'vacio'
+    union all select libro#>>'{__torneo,0,0}',titulo,modalidad,revision,papelera,false,fecha from campeonato.ediciones
+      where libro#>>'{__torneo,0,0}'<>(select id from actual) and ($1::boolean or not papelera))
+  select coalesce(jsonb_agg(jsonb_build_object('id',id,'title',titulo,'mode',modalidad,'revision',revision,'trash',papelera,'active',activo,'date',fecha)
+    order by activo desc,fecha desc,id),'[]'::jsonb) as valor from lista`,[args.admin===true]],
+    consulta:[`with actual as (select datos#>>'{0,0}' as id from campeonato.secciones where nombre='__torneo')
+  select (case when $1::text is null or $1=id then
+     (select datos from campeonato.secciones where nombre=$2::text and id<>'vacio')
+    else (select libro->$2::text from campeonato.ediciones where libro#>>'{__torneo,0,0}'=$1 and not papelera)
+  end) as valor from actual`,[args.id,args.name]],
+    cambiar:['select campeonato.gestionar_edicion($1,$2,$3,$4) as valor',[args.action,args.id,args.revision,args.versiones]],
     estado:["select jsonb_build_object('title',datos#>>'{0,1}','mode',datos#>>'{0,2}','revision',(select sum(version) from campeonato.secciones)) valor from campeonato.secciones where nombre='__torneo'",[]],
     guardar:['select public.torneo_guardar($1,$2,$3) as valor',[args.deporte,args.cambios,args.versiones]],
     visita:['select public.torneo_visita($1,$2,$3) as valor',[args.dia,args.navegador,args.procedencia]],

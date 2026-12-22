@@ -1,15 +1,15 @@
 'use client';
 import {useState,useRef} from 'react';
 import {matches,champion,podium} from '../lib/formato';
-import {titleOf,modeOf,norm,toISO,time24,type Match,type Result,type Archive} from '../lib/competencia';
+import {titleOf,modeOf,norm,toISO,time24,type Match,type Result} from '../lib/competencia';
 import {sport,type Book} from '../lib/gestion-model';
 import Nuevo,{Roster,type Send} from './Nuevo';
 import './centro.css';
 
 const pool=String(sport)==='billar';
 const id=(m:Match)=>m.stage+m.index;
-type Props={book:Book;archives:Archive[];send:Send;planilla?:(id:string)=>void};
-export default function Centro({book,archives,send,planilla}:Props){
+type Props={book:Book;send:Send;planilla?:(id:string)=>void};
+export default function Centro({book,send,planilla}:Props){
   const [create,toggle]=useState(false);
   const [team,pick]=useState(''),[players,write]=useState('');
   const [q,search]=useState(''),[stage,select]=useState(''),[status,filter]=useState('');
@@ -17,7 +17,8 @@ export default function Centro({book,archives,send,planilla}:Props){
   const [busy,wait]=useState(false);
   const [edit,set]=useState<Result|null>(null);
   const dialog=useRef<HTMLDialogElement>(null);
-  const all=matches(book),win=champion(book),done=all.filter(m=>m.done).length;
+  const empty=book.__torneo?.[0]?.[0]==='vacio';
+  const all=empty?[]:matches(book),win=empty?null:champion(book),done=all.filter(m=>m.done).length;
   const selected=all.find(m=>m.index===edit?.index&&m.stage===edit?.stage);
   const visible=all.filter(m=>(!stage||stage===m.stage)&&(!status||(status==='played'?m.done:!m.done&&!m.blocked))&&
     norm([m.home,m.away,m.label,m.date,m.stage].join(' ')).includes(norm(q)));
@@ -39,13 +40,12 @@ export default function Centro({book,archives,send,planilla}:Props){
       info(selected.label+' · '+(clear?'Resultado anulado.':'Guardado.')+' Clasificación actualizada.');close();
     }catch(e){warn((e as Error).message);}finally{wait(false);}
   }
-  async function restore(a:Archive){
-    if(!confirm('¿Volver a publicar «'+a.title+'»? Se archivará el campeonato actual con sus resultados.'))return;
-    wait(true);warn('');
-    try{await send({action:'restore',id:a.id});reset();info('Campeonato recuperado.');}
-    catch(e){warn((e as Error).message);}finally{wait(false);}
-  }
   if(create)return <Nuevo book={book} send={send} close={()=>{reset();toggle(false);}}/>;
+  if(empty)return <section className="org org-card">
+    <h2>Sin campeonato publicado</h2>
+    <p>Crea uno nuevo o elige «Abrir y publicar» en Torneos guardados.</p>
+    <button className="mg-main" onClick={()=>toggle(true)}>+ Nuevo campeonato</button>
+  </section>;
   return <div className="org">
     <div className="org-card org-cover">
       <div className="mg-top"><div><small>{modeOf(book)} · {win?'Finalizado':all.find(m=>!m.done&&!m.blocked)?.stage||'En curso'}</small><h2>{titleOf(book)}</h2></div>
@@ -59,11 +59,6 @@ export default function Centro({book,archives,send,planilla}:Props){
         if(!confirm('¿Realizar y registrar el sorteo definitivo de los equipos empatados?'))return;
         wait(true);try{await send({action:'draw'});info('Sorteo guardado.');}catch(e){warn((e as Error).message);}finally{wait(false);}
       }}>Sortear desempate</button></div>}
-    <details className="org-card"><summary>Campeonatos anteriores · {archives.length}</summary>
-      {!archives.length&&<p>Al publicar el siguiente campeonato, el actual quedará aquí con todos sus resultados.</p>}
-      {archives.map(a=><div className="mg-top org-line" key={a.id}><div><b>{a.title}</b> · {a.mode}<div>{new Date(a.date).toLocaleString('es-CO')}</div></div>
-        <button disabled={busy} onClick={()=>restore(a)}>Recuperar</button></div>)}
-    </details>
     <details className="org-card"><summary>Nóminas · Añadir jugadores</summary>
       <div className="org-grid">
         <label>Equipo<select value={team} onChange={e=>{pick(e.target.value);write("");}}><option value="">Selecciona un equipo</option>

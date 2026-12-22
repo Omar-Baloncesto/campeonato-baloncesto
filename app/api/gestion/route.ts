@@ -1,7 +1,7 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {revalidatePath} from 'next/cache';
 import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
-import {connected,readState,sport,commit,rpc,type Book} from '../../lib/torneo-db';
+import {connected,readState,sport,commit,rpc} from '../../lib/torneo-db';
 import {randomUUID} from 'node:crypto';
 import {start,matches,result,sync,addPlayers,playoffSheet} from '../../lib/formato';
 import {archiveIndex,archiveNext,getPdf} from '../../lib/archivo';
@@ -64,7 +64,7 @@ export async function GET(req:NextRequest){
   try{
     const id=req.nextUrl.searchParams.get('pdf');
     if(id!==null)return await getPdf(id)??fail('PDF pendiente o no disponible.',404);
-    const [state,archives,pdfs]=await Promise.all([readState(),rpc('archivo',{}),archiveIndex().catch(()=>null)]);
+    const [state,archives,pdfs]=await Promise.all([readState(),rpc('archivo',{admin:true}),archiveIndex().catch(()=>null)]);
     return json({...state,archives,pdfs});
   }
   catch{return fail('No se pudo consultar el proyecto. Vuelve a intentarlo.',503);}
@@ -81,24 +81,25 @@ export async function PATCH(req:NextRequest){
     const state=await readState();
     if(state.sections.some(s=>s.version!==input.versions[s.name]))throw Error('version_conflict');
     const book=Object.fromEntries(state.sections.map(s=>[s.name,structuredClone(s.rows)]));
-    const {section,index,row}=input.edit;
+    const {section,index,row,action,id,revision}=input.edit;
+    if(['archive','trashPublished','restore','trash','undo'].includes(action)){
+      if(input.preview||typeof id!=='string'||!id||id==='vacio'||!Number.isSafeInteger(revision))return fail('Selecciona un torneo guardado.');
+      await rpc('cambiar',{action,id,revision,versiones:input.versions});
+      revalidatePath('/','layout');
+      return json({ok:true});
+    }
+    if(book.__torneo[0][0]==='vacio'&&action!=='new')return fail('Primero publica un campeonato.');
     const prev=book[section]?.[index];
     if (Array.isArray(row) && Array.isArray(prev)) {
       while(row.length>prev.length && row.at(-1)==='') row.pop();
       if(JSON.stringify(row)===JSON.stringify(prev))return json({ok:true,affected:[]});
     }
     try{
-      const action=input.edit.action;
       if(input.edit.foto)canScan(book,input.edit.planilla?.partido);
       if(action==='new')start(book,input.edit.setup,randomUUID());
       else if(action==='draw'){
         if(!book.TablaPosiciones.some(r=>r[8]==='SORTEO PENDIENTE'))throw Error('No hay sorteos pendientes.');
         positions(book,true);sync(book);
-      }else if(action==='restore'){
-        const copy=await rpc<Book>('recuperar',{id:input.edit.id});
-        if(!copy?.__torneo?.[0])throw Error('No se encontró el campeonato.');
-        for(const key of Object.keys(book))if(key!=='Visitas'&&copy[key])book[key]=copy[key];
-        book.__torneo[0][0]=copy.__torneo[0][0].startsWith('original')?'original-'+randomUUID():randomUUID();
       }else if(action==='score')result(book,input.edit.result);
       else if(action==='roster')addPlayers(book,input.edit.team,input.edit.players);
       else if(input.edit.planilla?.partido?.startsWith('KO-'))playoffSheet(book,input.edit.planilla);

@@ -1,4 +1,5 @@
 'use client';
+import {fetchSheet} from './lib/consulta';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image, { type StaticImageData } from 'next/image';
 import miamiHeatPhoto from '../public/teams/miami-heat.jpg';
@@ -66,11 +67,11 @@ export default function Dashboard() {
     setError(false);
 
     Promise.all([
-      fetch('/api/sheets?sheet=EQUIPOS', { signal }).then(r => r.json()),
-      fetch('/api/sheets?sheet=JUGADORES', { signal }).then(r => r.json()),
-      fetch('/api/sheets?sheet=TablaPosiciones', { signal }).then(r => r.json()),
-      fetch('/api/sheets?sheet=PuntosJugadores', { signal }).then(r => r.json()),
-      fetch('/api/sheets?sheet=FIXTURE',{signal}).then(r=>r.json()),
+      fetchSheet('/api/sheets?sheet=EQUIPOS', { signal }).then(r => r.json()),
+      fetchSheet('/api/sheets?sheet=JUGADORES', { signal }).then(r => r.json()),
+      fetchSheet('/api/sheets?sheet=TablaPosiciones', { signal }).then(r => r.json()),
+      fetchSheet('/api/sheets?sheet=PuntosJugadores', { signal }).then(r => r.json()),
+      fetchSheet('/api/sheets?sheet=FIXTURE',{signal}).then(r=>r.json()),
     ])
       .then(([eqData, jugData, posData, ptsData,fixture]) => {
         if (signal.aborted) return;

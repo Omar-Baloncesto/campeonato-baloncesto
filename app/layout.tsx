@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
-import Header from "./components/Header";
+import Torneos from './components/Torneos';
 import Navigation from "./components/Navigation";
 import MobileNav from "./components/MobileNav";
 import ScrollToTop from "./components/ScrollToTop";
@@ -65,10 +65,10 @@ export default function RootLayout({
         </a>
         <ThemeProvider>
           <ToastProvider>
+            <Torneos enabled={Boolean(process.env.TORNEO_SUPABASE_URL)}>
             <TeamColorsProvider>
             <ConnectionStatus />
             <VisitTracker />
-            <Header />
             <Navigation />
             <main id="main-content" className="flex-1">
               {children}
@@ -89,6 +89,7 @@ export default function RootLayout({
             <MobileNav />
             <ScrollToTop />
             </TeamColorsProvider>
+            </Torneos>
           </ToastProvider>
         </ThemeProvider>
       </body>

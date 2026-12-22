@@ -1,4 +1,5 @@
 'use client';
+import {fetchSheet} from '../lib/consulta';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { registerTeams, firstHexInRow, type SheetTeam } from '../lib/constants';
 
@@ -36,7 +37,7 @@ export default function TeamColorsProvider({
   useEffect(() => {
     let cancelled = false;
 
-    fetch('/api/sheets?sheet=EQUIPOS')
+    fetchSheet('/api/sheets?sheet=EQUIPOS')
       .then((r) => r.json())
       .then((data) => {
         if (cancelled) return;

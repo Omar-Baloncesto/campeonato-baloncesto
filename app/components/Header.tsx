@@ -5,28 +5,8 @@ import Link from 'next/link';
 import { APP_CONFIG } from '../lib/constants';
 import ThemeToggle from './ThemeToggle';
 
-export default function Header() {
+export default function Header({suffix=''}:{suffix?:string}) {
   const [compact, setCompact] = useState(false);
-  const [edition,setEdition]=useState('');
-  useEffect(()=>{
-    let last:number|undefined,active=true;
-    const check=async()=>{
-      if(document.visibilityState!=='visible')return;
-      try{
-        const response=await fetch('/api/campeonato',{cache:'no-store'});
-        if(!response.ok||!active)return;
-        const data=await response.json();
-        if(!data.title||!active)return;
-        setEdition(data.title);
-        if(last!==undefined&&last!==data.revision&&!/^\/(gestion|admin|predicciones)/.test(location.pathname))location.reload();
-        last=data.revision;
-      }catch{/* Mantener los datos visibles sin conexión. */}
-    };
-    check();
-    const interval=setInterval(check,12000);
-    document.addEventListener('visibilitychange',check);
-    return ()=>{active=false;clearInterval(interval);document.removeEventListener('visibilitychange',check);};
-  },[]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -43,7 +23,7 @@ export default function Header() {
       <div className="absolute inset-0 bg-gradient-to-b from-gold/[0.03] to-transparent" />
 
       <div className={`relative px-4 md:px-7 flex items-center justify-between transition-all duration-300 ${compact ? 'py-1.5' : 'py-3 md:py-4'}`}>
-        <Link href="/" className="flex items-center gap-3 no-underline group">
+        <Link href={"/"+suffix} className="flex items-center gap-3 no-underline group">
           {/* Basketball SVG icon */}
           <div className={`rounded-full bg-gradient-to-br from-orange-400 to-orange-600 flex items-center justify-center shadow-lg shadow-orange-500/20 group-hover:shadow-orange-500/30 transition-all duration-300 ${compact ? 'w-8 h-8' : 'w-10 h-10 md:w-12 md:h-12'}`}>
             <svg viewBox="0 0 24 24" className={`text-white/90 transition-all duration-300 ${compact ? 'w-5 h-5' : 'w-6 h-6 md:w-7 md:h-7'}`} fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -59,12 +39,12 @@ export default function Header() {
               {APP_CONFIG.title}
             </h1>
             <p className={`text-[11px] md:text-xs text-text-muted tracking-wide transition-all duration-300 ${compact ? 'hidden' : ''}`}>
-              {edition||APP_CONFIG.subtitle}
+              CÚCUTA · COLOMBIA
             </p>
           </div>
         </Link>
 
-        <Link className="text-gold text-sm px-3 py-2 font-semibold" href="/gestion">Organizar</Link>
+        <a className="text-gold text-sm px-2 py-2 font-semibold mr-12 md:mr-0" href="/gestion">Organizar</a>
         <div className="hidden md:flex items-center">
           <ThemeToggle />
         </div>

@@ -1,0 +1,16 @@
+.tournaments{width:min(94%,1080px);margin:12px auto;color:inherit;overflow-wrap:anywhere}
+.tournaments .tour-toggle,.tour-list a{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;text-align:left;border:1px solid #8892a84d;border-radius:14px;padding:12px 16px;cursor:pointer}
+.tour-toggle{background:linear-gradient(115deg,#16233b,#202e48);color:white}
+.tour-toggle small,.tour-list small{display:block;font-size:11px;font-weight:650;letter-spacing:.06em;margin-bottom:3px}
+.tour-toggle small{color:#ffda83;text-transform:uppercase}
+.tour-toggle strong{font-size:15px;line-height:1.25;display:block}
+.tour-toggle b,.tour-list b{font-size:13px;white-space:nowrap}
+.tour-toggle b{color:#ffda83}
+.tour-list{display:grid;gap:10px;margin-top:10px;padding:14px;border:1px solid #8892a84d;border-radius:15px}
+.tour-list h2{font-weight:750;font-size:18px}
+.tour-list p,.tournaments p{font-size:14px}
+.tour-list a{font-size:14px;font-weight:700}
+.tour-list a[aria-current],.tour-list a:hover{border-color:#dba63b;background:#e3b53917}
+.tour-list small{margin:3px 0 0;font-weight:500;opacity:.85}
+.tour-return{display:block;width:100%;cursor:pointer;text-align:center;font-weight:650;font-size:14px;text-decoration:underline;padding:12px}
+@media(max-width:480px){.tournaments .tour-toggle,.tour-list a{padding:11px;gap:9px}.tour-toggle strong{font-size:14px}.tour-toggle b{font-size:12px}}

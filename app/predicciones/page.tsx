@@ -1,4 +1,5 @@
 'use client';
+import {useEdition} from '../components/Torneos';
 import { useState } from 'react';
 import { getTeamColor, isWhiteTeam } from '../lib/constants';
 import LoadingState, { ErrorState, EmptyState } from '../components/LoadingState';
@@ -14,22 +15,24 @@ import { parseFixtureRows, isJugado, type Partido } from '../lib/fixture';
 
 type Predictions = Record<string, string>;
 
-function loadPredictions(): Predictions {
+function loadPredictions(key:string): Predictions {
   try {
-    return JSON.parse(localStorage.getItem('predicciones') || '{}');
+    return JSON.parse(localStorage.getItem(key) || '{}');
   } catch { return {}; }
 }
 
-function savePredictions(p: Predictions) {
-  localStorage.setItem('predicciones', JSON.stringify(p));
+function savePredictions(key:string,p: Predictions) {
+  localStorage.setItem(key, JSON.stringify(p));
 }
 
 export default function Predicciones() {
+  const {edition}=useEdition();
+  const storageKey=!edition||edition.id==='original'?'predicciones':'predicciones.'+edition.id;
   const { data, loading, error, lastUpdated, refetch } =
     useSheetData('FIXTURE', parseFixtureRows);
   const [jornada, setJornada] = useState('Todos');
   const [predictions, setPredictions] = useState<Predictions>(() =>
-    typeof window !== 'undefined' ? loadPredictions() : {}
+    typeof window !== 'undefined' ? loadPredictions(storageKey) : {}
   );
   const { showToast } = useToast();
   const partidos: Partido[] = data ?? [];
@@ -43,12 +46,12 @@ export default function Predicciones() {
       const updated = { ...predictions };
       delete updated[matchId];
       setPredictions(updated);
-      savePredictions(updated);
+      savePredictions(storageKey,updated);
       showToast('Predicción eliminada', 'info');
     } else {
       const updated = { ...predictions, [matchId]: team };
       setPredictions(updated);
-      savePredictions(updated);
+      savePredictions(storageKey,updated);
       showToast(`Predicción: ${team}`, 'success');
     }
   };

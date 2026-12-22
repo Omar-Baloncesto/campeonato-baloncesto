@@ -1,4 +1,5 @@
 'use client';
+import {fetchSheet} from '../lib/consulta';
 import {daysIn} from '../lib/competencia';
 import { useEffect, useMemo, useState } from 'react';
 import { getTeamColor, isWhiteTeam } from '../lib/constants';
@@ -16,7 +17,7 @@ import { exportTableXlsx } from '../lib/export-excel';
 // Teams are found dynamically by scanning for "Equipo:" title rows.
 //
 async function fetchSheetRows(sheet:string, range:string):Promise<string[][]> {
-  const response = await fetch('/api/sheets?' + new URLSearchParams({sheet,range}));
+  const response = await fetchSheet('/api/sheets?' + new URLSearchParams({sheet,range}));
   if (!response.ok) throw Error('No se pudieron leer los datos');
   return (await response.json()).data;
 }

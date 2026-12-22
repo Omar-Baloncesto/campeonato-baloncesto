@@ -1,4 +1,5 @@
 'use client';
+import {fetchSheet} from './consulta';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -52,7 +53,7 @@ export function useSheetData<T>(
     setLoading(true);
     setError(false);
 
-    fetch(`/api/sheets?sheet=${encodeURIComponent(sheet)}`, { signal })
+    fetchSheet(`/api/sheets?sheet=${encodeURIComponent(sheet)}`, { signal })
       .then((r) => r.json())
       .then((json) => {
         if (signal.aborted) return;

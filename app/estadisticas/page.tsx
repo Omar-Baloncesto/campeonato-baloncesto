@@ -1,4 +1,5 @@
 'use client';
+import {fetchSheet} from '../lib/consulta';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import LoadingState, { ErrorState } from '../components/LoadingState';
 import FilterPills from '../components/FilterPills';
@@ -41,7 +42,7 @@ export default function Estadisticas() {
 
     setLoading(true);
     setError(false);
-    fetch('/api/sheets?sheet=PuntosJugadores', { signal })
+    fetchSheet('/api/sheets?sheet=PuntosJugadores', { signal })
       .then(r => r.json())
       .then(data => {
         if (signal.aborted) return;

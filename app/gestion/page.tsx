@@ -8,6 +8,8 @@ import type {Planilla} from '../lib/planilla';
 import './gestion.css';
 import {daysIn} from '../lib/competencia';
 import Centro from './Centro';
+import Guardados from './Guardados';
+import type {Archive} from '../lib/competencia';
 import Archivo,{type Pdf} from './Archivo';
 import FotoPartido from './FotoPartido';
 
@@ -36,6 +38,7 @@ function calculated(section:string,index:number,row:string[],days:number){
 }
 export default function Gestion(){
   const [advanced,advancedMode]=useState(false);
+  const [history,showHistory]=useState(false);
   const [game,chooseGame]=useState('');
   const [state,setState]=useState<State|null>(null);
   const [section,setSection]=useState(Object.keys(sections)[0]);
@@ -54,6 +57,29 @@ export default function Gestion(){
   async function run(action:()=>Promise<void>){
     setBusy(true);setError('');setInfo('');
     try{await action();}catch(e){setError(message(e));}finally{setBusy(false);}
+  }
+  const editions=(state as (State&{archives?:Archive[]})|null)?.archives||[];
+  const empty=state?.sections.find(s=>s.name==='__torneo')?.rows[0]?.[0]==='vacio';
+  function tab(saved:boolean){
+    showHistory(saved);advancedMode(false);chooseGame('');setError('');setInfo('');window.scrollTo(0,0);
+  }
+  function manage(action:'restore'|'archive'|'trashPublished'|'trash'|'undo',item:Archive){
+    if(!state||busy)return;
+    const {title,id,revision}=item;
+    const ask={
+      restore:'¿Publicar «'+title+'» para todo el grupo? El campeonato que esté publicado pasará al historial.',
+      archive:'¿Archivar «'+title+'»? Seguirá disponible para consultar, sin quedar como el torneo publicado.',
+      trashPublished:'¿Retirar «'+title+'» del grupo y enviarlo a la papelera? Podrás recuperar todos sus resultados.',
+      trash:'¿Mover «'+title+'» a la papelera? Dejará de estar disponible para el grupo.',
+      undo:'¿Recuperar «'+title+'» en el historial sin cambiar el campeonato publicado?'
+    };
+    if(!window.confirm(ask[action]))return;
+    run(async()=>{
+      const versions=Object.fromEntries(state.sections.map(s=>[s.name,s.version]));
+      await call('PATCH',{edit:{action,id,revision},versions});
+      setState(await call());tab(action!=='restore');
+      setInfo('«'+title+'» '+({archive:'guardado en el historial.',restore:'publicado.',trash:'en la papelera.',trashPublished:'en la papelera.',undo:'recuperado en el historial.'})[action]);
+    });
   }
   const selected=state?.sections.find(s=>s.name===section);
   async function processMatch(planilla:Planilla,description:string){
@@ -110,11 +136,15 @@ export default function Gestion(){
     <div className="mg-top">
       <div><small>Administración · {sport}</small><h1>Gestión del campeonato</h1></div>
       {state&&<div className="mg-actions">
-        <button disabled={busy} onClick={()=>{advancedMode(!advanced);setInfo('');setError('');chooseGame('');}}>{advanced?'Volver al campeonato':'Opciones avanzadas'}</button>
+        <button disabled={busy||history||empty} onClick={()=>{advancedMode(!advanced);setInfo('');setError('');chooseGame('');}}>{advanced?'Volver al campeonato':'Opciones avanzadas'}</button>
         <button onClick={()=>run(async()=>{setState(await call());setInfo('Datos actualizados.');})} disabled={busy}>Actualizar</button>
-        <button disabled={busy} onClick={()=>run(async()=>{await call('DELETE');setState(null);advancedMode(false);setSearch('');setPage(0);})}>Cerrar sesión</button>
+        <button disabled={busy} onClick={()=>run(async()=>{await call('DELETE');setState(null);showHistory(false);advancedMode(false);setSearch('');setPage(0);})}>Cerrar sesión</button>
       </div>}
     </div>
+    {state&&<nav className="tg-tabs" aria-label="Administrar campeonatos">
+      <button disabled={busy} aria-pressed={!history} onClick={()=>tab(false)}>Campeonato actual<span>{empty?'Crear campeonato':'Publicado'}</span></button>
+      <button disabled={busy} aria-pressed={history} onClick={()=>tab(true)}>Torneos guardados<span>{editions.filter(a=>!a.trash).length} en total · Papelera</span></button>
+    </nav>}
     {error&&!draft&&<p role="alert">{error}</p>}
     {info&&<p role="status">{info}</p>}
     {!state?<form className="mg-login" onSubmit={e=>{
@@ -124,17 +154,17 @@ export default function Gestion(){
       <h2>Acceso del organizador</h2>
       <label>Clave de administración<input type="password" autoComplete="current-password" name="password" required/></label>
       <button className="mg-main" disabled={busy}>{busy?'Consultando…':'Entrar'}</button>
-    </form>:!advanced?<>
-    <FotoPartido busy={busy} lock={setBusy} book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))} save={async planilla=>{
+    </form>:history?<Guardados published={editions.filter(a=>a.active)} archives={editions.filter(a=>!a.active)} busy={busy} open={()=>tab(false)} manage={manage}/>:!advanced||empty?<>
+    {!empty&&<FotoPartido key={editions.find(a=>a.active)?.id} busy={busy} lock={setBusy} book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))} save={async planilla=>{
       const versions=Object.fromEntries(state.sections.map(s=>[s.name,s.version]));
       await call('PATCH',{edit:{planilla,foto:true},versions});
       setInfo('');setError('');
       try{setState(await call());}catch{setInfo('Resultado guardado. Actualiza la pantalla para ver los cambios.');}
-    }}/>
+    }}/>}
     <Archivo pdfs={(state as State&{pdfs:Pdf[]|null}).pdfs} busy={busy} exportar={()=>run(async()=>{
       await call('PATCH',{archivar:true});setState(await call());
     })}/>
-    <Centro archives={('archives' in state?state.archives:[]) as import('../lib/competencia').Archive[]}
+    <Centro key={editions.find(a=>a.active)?.id||'vacio'}
       book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))}
       planilla={id=>{chooseGame(id);setSection('PLANILLA');advancedMode(true);setInfo('');setError('');window.scrollTo(0,0);}}
       send={async(edit,preview=false)=>{

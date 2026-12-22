@@ -59,7 +59,13 @@ export async function GET(request: Request) {
     if (!permitidas.includes(sheet) || !/^[A-Z]{1,2}\d{0,4}(:[A-Z]{1,2}\d{0,4})?$/.test(range)) {
       return NextResponse.json({success:false,error:'Consulta no autorizada'}, {status:400});
     }
-    if (connected) return NextResponse.json({success:true,data:await rowsFor(sheet,range)});
+    const id=searchParams.get('torneo');
+    if (connected) {
+      const data=await rowsFor(sheet,range,id);
+      if(!data)return NextResponse.json({success:false,error:'Campeonato no disponible.'},{status:404});
+      return NextResponse.json({success:true,data},{headers:{'Cache-Control':'no-store'}});
+    }
+    if(id!==null)return NextResponse.json({success:false},{status:404});
     const url = `https://sheets.googleapis.com/v4/spreadsheets/${SPREADSHEET_ID}/values/${encodeURIComponent(sheet)}!${range}?key=${API_KEY}`;
 
     const agent = getAgent();

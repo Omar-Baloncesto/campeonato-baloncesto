@@ -69,7 +69,7 @@ export default function Nuevo({book,send,close}:{book:Book;send:Send;close:()=>v
   }
   function discard(){try{sessionStorage.removeItem(key);}catch{} close();}
   async function draw(random:boolean,publish=false){
-    if(publish&&!confirm('¿Publicar este campeonato? El actual quedará en Campeonatos anteriores y podrás recuperarlo.'))return;
+    if(publish&&!confirm(book.__torneo[0][0]==='vacio'?'¿Guardar y publicar este campeonato?':'¿Guardar y publicar este campeonato? El actual quedará en Torneos guardados con sus resultados.'))return;
     wait(true);warn('');
     try{
       const setup={...s,title:s.title.trim(),teams:random?shuffle(s.teams):s.teams};
@@ -116,7 +116,7 @@ export default function Nuevo({book,send,close}:{book:Book;send:Send;close:()=>v
       <button disabled={busy} className="mg-main" onClick={()=>draw(true)}>Sortear calendario →</button></div>
     </>}
     {step===3&&<><h2>{s.title} · Vista previa</h2>
-      <p>{n} equipos · {games} partidos de liga y {preview.length-games} de eliminación. El campeonato actual seguirá publicado hasta que confirmes.</p>
+      <p>{n} equipos · {games} partidos de liga y {preview.length-games} de eliminación. Al confirmar, este campeonato quedará en Torneos guardados.</p>
       <div className="mg-actions"><button disabled={busy} onClick={()=>move(2)}>Editar inscritos</button><button disabled={busy} onClick={()=>draw(true)}>Repetir sorteo</button>
         <button disabled={busy} className="mg-main" onClick={()=>draw(false,true)}>Publicar campeonato</button></div>
       <div className="org-preview">{preview.map((m,i)=>{

@@ -1,4 +1,5 @@
 'use client';
+import {useEdition} from './Torneos';
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
@@ -9,6 +10,7 @@ import ThemeToggle from './ThemeToggle';
 export default function MobileNav() {
   const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
+  const {suffix}=useEdition();
 
   // Close on navigation
   useEffect(() => {
@@ -93,7 +95,7 @@ export default function MobileNav() {
                 return (
                   <Link
                     key={item.href}
-                    href={item.href}
+                    href={item.href+suffix}
                     className={`
                       flex items-center gap-3 px-5 py-4 text-xl transition-all duration-200
                       ${isActive
