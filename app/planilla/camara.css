@@ -1,0 +1,38 @@
+.dot-capture{display:grid;gap:8px;min-width:0}
+.public-form .dot-capture{margin:16px 0}
+.dot-capture [hidden]{display:none}
+.dot-capture .dot-actions,.dot-capture .dot-buttons{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px}
+.dot-capture button,.dot-capture a,.public-form .dot-capture a{
+  display:flex;gap:10px;align-items:center;justify-content:center;text-align:center;min-height:48px;cursor:pointer;
+  padding:11px;border-radius:12px;border:1px solid #8795a885;background:transparent;color:inherit;
+  font-size:16px;font-weight:650;text-decoration:none;line-height:1.25
+}
+.dot-capture .dot-primary,.public-form .dot-capture .dot-primary,.management .dot-capture .dot-primary{
+  min-height:56px;font-size:18px;font-weight:800;background:#ffce54;color:#102035;border-color:transparent
+}
+.dot-capture :is(a,button):focus-visible{outline:3px solid #3486cd;outline-offset:2px}
+.dot-capture button:disabled,.dot-capture a[aria-disabled=true]{opacity:.5;cursor:default}
+.dot-capture p,.management .dot-capture p,.public-form .dot-capture p{margin:0;line-height:1.5;font-size:14px}
+.dot-capture dialog{
+  margin:auto;padding:0;width:min(94vw,540px);max-width:94vw;max-height:94vh;max-height:94dvh;
+  border-radius:20px;border:0;background:var(--m-panel,white);color:var(--m-text,#101b28);overscroll-behavior:contain
+}
+.dot-capture dialog::backdrop{background:rgba(6,16,30,.78)}
+body:has(.dot-capture dialog[open]){overflow:hidden}
+.dot-review{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:12px 16px 18px}
+.dot-review .dot-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:19px}
+.dot-review button.dot-close{font-size:26px;padding:2px;min-width:42px;min-height:42px;border:none}
+.dot-view{display:flex;justify-content:center;align-items:center;background:#e1e6ec;border-radius:12px;overflow:hidden}
+.dot-view>div{width:100%;min-height:0;overflow:hidden;position:relative}
+.dot-view img{position:absolute;inset:0 auto auto 0;width:100%;height:auto;display:block}
+.dot-buttons .dot-primary{grid-column:1/-1}
+.dot-buttons .dot-save{grid-row:2;grid-column:2}
+.dot-buttons .dot-retake{grid-column:1;grid-row:2}
+.dot-buttons:not(:has(.dot-save)) .dot-retake{grid-column:1/-1}
+.dot-capture .dot-buttons{grid-template-columns:1fr 1fr}
+@media(max-width:580px){
+  .dot-capture .dot-actions{grid-template-columns:minmax(0,1fr);gap:5px}
+  .dot-capture .dot-actions button:not(.dot-primary){font-size:15px;border-color:transparent;min-height:44px}
+  .dot-review{gap:8px;padding:8px 12px 12px}
+  .dot-capture .dot-buttons :is(.dot-retake,.dot-save){font-size:14px;padding:8px}
+}

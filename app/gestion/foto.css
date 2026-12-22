@@ -23,4 +23,4 @@
 .management .archive-card a{border-radius:9px;background:var(--m-accent);color:#15202c;padding:10px 12px;font-weight:750}
 .management .archive-card .mg-hint{margin:0}
 
-.dot-steps{display:grid;gap:6px;list-style:decimal;padding-inline-start:22px;font-size:14px}.paid-reader{padding-top:12px;border-top:1px solid var(--m-line);font-size:14px}.management .photo{grid-template-columns:minmax(0,1fr)}.photo .paper-view{max-width:720px}.photo .photo-controls{margin-block:8px}
+.dot-import{border-top:1px solid var(--m-line);padding-top:12px}.dot-import summary{font-weight:750;cursor:pointer;padding:7px 0}.dot-import label{margin-block:14px}.paid-reader{padding-top:12px;border-top:1px solid var(--m-line);font-size:14px}.management .photo{grid-template-columns:minmax(0,1fr)}.photo .paper-view{max-width:720px}.photo .photo-controls{margin-block:8px}

@@ -207,3 +207,27 @@ test('Nómina · corregir un dorsal conserva canastas, asistencia e historial',(
  assert.equal(publicSheet(b,'P-1').sheet.cells[1721],'88');
  const repeated=[...row];repeated[3]='0';assert.throws(()=>apply(b,{section:'JUGADORES',index:i,row:repeated}));
 });
+
+test('Dot · la guía cabe debajo de la foto sin omitir datos ni mezclarla con la planilla',()=>{
+  const {pedido}=require('../app/lib/lectura-dot.ts');
+  const {wrapGuide}=require('../app/lib/foto-local.ts');
+  for(const width of [90,120,145]){
+    const lines=wrapGuide(pedido,width,s=>s.length);
+    assert.ok(lines.every(s=>s.length<=width));
+    assert.equal(lines.join('').replaceAll(' ',''),pedido.replace(/\s/g,''));
+  }
+  assert.match(pedido,/Recibir lectura de Dot/);
+  assert.match(pedido,/Detente antes de publicar/);
+});
+
+test('Dot · preparar Compartir nunca envía, respeta equipos que solo aceptan archivos y permite guardar',()=>{
+  const {shareOptions}=require('../app/lib/foto-local.ts');
+  const file=new File(['ejemplo'],'Planilla.jpg',{type:'image/jpeg'});
+  const share=()=>assert.fail('No compartir antes de confirmar');
+  const both={files:[file],text:'guía'};
+  assert.deepEqual(shareOptions({share,canShare:()=>true},file,'guía'),both);
+  assert.deepEqual(shareOptions({share,canShare:d=>!d.text},file,'guía'),{files:[file]});
+  assert.equal(shareOptions({share,canShare:d=>!!d.text},file,'guía'),null);
+  assert.equal(shareOptions({share,canShare:()=>{throw Error();}},file,'guía'),null);
+  assert.equal(shareOptions({},file,'guía'),null);
+});

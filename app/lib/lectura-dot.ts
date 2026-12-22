@@ -8,7 +8,7 @@ A la derecha se lee PUNTAJE PROGRESIVO. Hay cuatro bloques horizontales de 40 fi
 En progresivo escribe una cadena cronológica de pares "acumulado:dorsal" separados por un espacio por ejemplo "2:7 5:00 6:7". Dorsal primero en el papel para A, último en el papel para B, pero siempre acumulado primero en el JSON. No inventes anotaciones para cuadrar el marcador. Si la imagen no es una planilla deja todos los datos vacíos.`;
 
 
-export const pedido= instructions+' Si tienes acceso al navegador del administrador y su sesión ya está abierta, pega el JSON en «Lectura de Dot» en https://campeonato-baloncesto.vercel.app/gestion?vista=planilla y pulsa «Llenar planilla». Detente antes de publicar. En caso contrario devuelve solo el JSON para pegarlo allí, sin texto adicional ni enlaces. Nunca pidas claves ni uses la opción de pago.';
+export const pedido= instructions+' Si tienes acceso al navegador del administrador y su sesión ya está abierta, entra en https://campeonato-baloncesto.vercel.app/gestion?vista=planilla abre «Recibir lectura de Dot», pega el JSON en «Lectura de Dot» y pulsa «Llenar planilla». Detente antes de publicar. En caso contrario entrega un archivo planilla.json o, si no puedes, solo el JSON sin texto adicional ni enlaces. Nunca pidas claves ni uses la opción de pago.';
 export function leerDot(text:string){
   const body=text.trim().replace(/^\x60{3}(json)?\s*/i,'').replace(/\s*\x60{3}$/,'');
   if(body.length>30000)throw Error('Selecciona una sola lectura de la planilla.');

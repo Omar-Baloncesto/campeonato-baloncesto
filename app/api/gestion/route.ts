@@ -63,6 +63,7 @@ export async function DELETE(req:NextRequest){
 }
 export async function GET(req:NextRequest){
   if(!authorized(req))return denied();
+  if(req.nextUrl.searchParams.get("sesion")==="1")return json({ok:true});
   try{
     const id=req.nextUrl.searchParams.get('pdf');
     if(id!==null)return await getPdf(id)??fail('PDF pendiente o no disponible.',404);

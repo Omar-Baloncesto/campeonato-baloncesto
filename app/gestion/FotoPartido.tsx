@@ -3,34 +3,14 @@ import {useRef,useState} from 'react';
 import type {Book} from '../lib/gestion-model';
 import {nomina,officialFields,type Planilla} from '../lib/planilla';
 import {comparePhoto,decodePhoto,fromPhoto,identify,inverted,photoGames,tokens,type Lectura,type FotoLado} from '../lib/foto';
-import {pedido,leerDot} from '../lib/lectura-dot';
+import CamaraDot from '../planilla/CamaraDot';
+import {jpeg} from '../lib/foto-local';
+import {leerDot} from '../lib/lectura-dot';
 import {papel} from '../lib/papel';
 import {gameRows} from '../lib/formato';
 import Cancha from '../planilla/Cancha';
 import './foto.css';
 
-async function jpeg(file:File){
-  if(file.size>35000000)throw Error('Usa una foto de menos de 35 MB.');
-  const src=URL.createObjectURL(file);
-  try{
-    const img=new Image();
-    img.src=src;
-    await img.decode().catch(()=>{throw Error('El celular no pudo abrir esa foto. Prueba con un JPG.');});
-    const canvas=document.createElement('canvas');
-    const size=Math.max(img.naturalWidth,img.naturalHeight);
-    if(size<750)throw Error('La foto es muy pequeña. Acércate y fotografía la hoja completa.');
-    for(const limit of [2600,2100,1700]){
-      const scale=Math.min(1,limit/size);
-      canvas.width=Math.round(img.naturalWidth*scale);canvas.height=Math.round(img.naturalHeight*scale);
-      const ctx=canvas.getContext('2d');
-      if(!ctx)throw Error('No se pudo preparar la imagen.');
-      ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
-      const blob=await new Promise<Blob|null>(ok=>canvas.toBlob(ok,'image/jpeg',.93));
-      if(blob&&blob.size<=3500000)return blob;
-    }
-    throw Error('Prueba con una imagen más liviana.');
-  }finally{URL.revokeObjectURL(src);}
-}
 type Props={book:Book;busy:boolean;lock:(v:boolean)=>void;save:(p:Planilla,f:Lectura)=>Promise<void>};
 export default function FotoPartido({book,busy,lock,save}:Props){
   const camera=useRef<HTMLInputElement>(null),gallery=useRef<HTMLInputElement>(null),fileInput=useRef<HTMLInputElement>(null);
@@ -114,18 +94,15 @@ export default function FotoPartido({book,busy,lock,save}:Props){
     <div className="mg-top"><div><small>Sin créditos de Vercel</small><h2>Planilla desde Dot</h2></div>
       {!draft&&<label className="photo-check"><input type="checkbox" checked={test} disabled={busy} onChange={e=>{trial(e.target.checked);warn('');say('');}}/>Solo probar</label>}</div>
     {!draft&&<>
-      <ol className="dot-steps"><li>Adjunta la foto completa en Dot junto con las instrucciones. Tapa firmas y licencias.</li>
-        <li>Si Dot no puede llenar esta página, pega aquí su respuesta o elige el archivo que te devuelva.</li>
-        <li>Comprueba la planilla y confirma para actualizar las estadísticas.</li></ol>
-      <button disabled={busy} onClick={async()=>{try{await navigator.clipboard.writeText(pedido);say('Instrucciones copiadas. Pégalas en Dot con la foto.');}catch{warn('Abre las instrucciones y cópialas manualmente.');}}}>Copiar instrucciones para Dot</button>
-      <details><summary>Ver instrucciones</summary><textarea readOnly rows={6} value={pedido} onFocus={e=>e.target.select()}/></details>
+      <CamaraDot busy={busy}/>
+      <details className="dot-import"><summary>Recibir lectura de Dot</summary>
+      <p>Si Dot te devuelve un archivo, selecciónalo aquí. Si te da una respuesta en texto, pégala y pulsa «Llenar planilla».</p>
+      <input hidden type="file" accept=".json,.txt,application/json,text/plain" ref={fileInput} onChange={e=>read(e.currentTarget,true)}/>
+      <button disabled={busy} onClick={()=>fileInput.current?.click()}>Elegir archivo de Dot</button>
       <label>Lectura de Dot<textarea rows={3} value={text} maxLength={30000} disabled={busy} autoCorrect="off" spellCheck={false}
         onChange={e=>{paste(e.target.value);warn('');say('');}} placeholder="Pega aquí la respuesta completa de Dot"/></label>
-      <input hidden type="file" accept=".json,.txt,application/json,text/plain" ref={fileInput} onChange={e=>read(e.currentTarget,true)}/>
-      <div className="photo-controls">
-        <button disabled={busy} onClick={()=>fileInput.current?.click()}>Elegir archivo de Dot</button>
         <button disabled={busy||!text.trim()} className="mg-main" onClick={()=>{clear();void run(async()=>fromDot(leerDot(text)));}}>Llenar planilla</button>
-      </div>
+      </details>
       <details className="paid-reader"><summary>Opcional · Cámara con créditos de Vercel</summary>
       <p>Si las dos lecturas coinciden y el partido está pendiente, se publica automáticamente. Activa «Solo probar» para evitar publicar.</p>
       <div className="photo-controls">
