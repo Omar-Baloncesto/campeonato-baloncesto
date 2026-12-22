@@ -28,7 +28,7 @@ export default function Planilla(){
   return <section className="public-form">
     <h1>Planilla de juego</h1>
     <p>{edition?.title} · Solo consulta. Los datos privados de los oficiales y las licencias se reservan para el administrador.</p>
-    {edition?.active&&admin&&<CamaraDot/>}
+    {edition?.active&&admin&&<CamaraDot key={edition.id} edition={edition.id}/>}
     {edition?.active&&<a href={'/gestion?vista=planilla'+(data?.id?'&partido='+encodeURIComponent(data.id):'')}>{admin?'Recibir lectura de Dot o editar planilla':'Ingresar como administrador para tomar foto o editar'}</a>}
     {data&&<label>Partido y fecha<select value={game||data.id||''} onChange={e=>{warn('');pick(e.target.value);}}>
       {data.games.map(m=><option key={m.id} value={m.id}>{m.id} · {m.date} · {m.a} vs. {m.b}{m.done?'':' · Pendiente'}</option>)}

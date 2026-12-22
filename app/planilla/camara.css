@@ -26,7 +26,7 @@ body:has(.dot-capture dialog[open]){overflow:hidden}
 .dot-view>div{width:100%;min-height:0;overflow:hidden;position:relative}
 .dot-view img{position:absolute;inset:0 auto auto 0;width:100%;height:auto;display:block}
 .dot-buttons .dot-primary{grid-column:1/-1}
-.dot-buttons .dot-save{grid-row:2;grid-column:2}
+.dot-buttons .dot-save{grid-row:2;grid-column:1/-1}
 .dot-buttons .dot-retake{grid-column:1;grid-row:2}
 .dot-buttons:not(:has(.dot-save)) .dot-retake{grid-column:1/-1}
 .dot-capture .dot-buttons{grid-template-columns:1fr 1fr}
@@ -36,3 +36,13 @@ body:has(.dot-capture dialog[open]){overflow:hidden}
   .dot-review{gap:8px;padding:8px 12px 12px}
   .dot-capture .dot-buttons :is(.dot-retake,.dot-save){font-size:14px;padding:8px}
 }
+
+.dot-inbox{border:1px solid #8899ad75;border-radius:15px;padding:14px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr);margin-block:6px}
+.dot-inbox-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dot-inbox-head span{font-size:12px;padding:3px 8px;border:1px solid #8996a668;border-radius:20px}
+.dot-inbox select{width:100%;min-width:0;padding:10px;border-radius:10px;font-size:16px;min-height:44px;border:1px solid #8996a668}
+.dot-inbox .dot-zoom,.public-form .dot-inbox .dot-zoom{padding:6px;display:flex;justify-content:center;background:#182534;overflow:hidden;cursor:zoom-in}
+.dot-inbox img{max-width:100%;width:auto;height:auto;max-height:46vh;object-fit:contain}
+.dot-inbox summary{cursor:pointer;font-weight:650;min-height:38px;padding-top:7px}
+.dot-inbox details button{margin-top:8px;width:100%}
+.dot-inbox details button:last-child{color:#bb3d3d}

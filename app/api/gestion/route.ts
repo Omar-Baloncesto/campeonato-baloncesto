@@ -1,7 +1,8 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {revalidatePath} from 'next/cache';
 import {access,duration,invalidNewPassword,issue,rotate,validPassword,validSession} from '../../lib/admin-auth';
-import {connected,readState,sport,commit,rpc} from '../../lib/torneo-db';
+import {connected,readState,commit,rpc} from '../../lib/torneo-db';
+import {authorized,sameOrigin,cookie} from '../../lib/acceso-gestion';
 import {randomUUID} from 'node:crypto';
 import {start,matches,result,sync,addPlayers,playoffSheet} from '../../lib/formato';
 import {archiveIndex,archiveNext,getPdf} from '../../lib/archivo';
@@ -11,21 +12,9 @@ import {partidoActual,leerPlanilla} from '../../lib/planilla';
 import {apply,positions} from '../../lib/recalcular';
 
 export const maxDuration=110;
-const cookie='gestion_'+sport;
+
 const json=(body:object,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
 const fail=(message:string,status=400)=>json({error:message},status);
-async function authorized(req:NextRequest){
-  const token=req.cookies.get(cookie)?.value;
-  if(!token)return false;
-  const account=await access().catch(()=>null);
-  return !!account&&validSession(account,'gestion',token);
-}
-function sameOrigin(req:NextRequest){
-  const origin=req.headers.get('origin');
-  if(!origin || req.headers.get('x-gestion')!=='1') return false;
-  const secure=req.nextUrl.protocol==='https:' || req.headers.get('x-forwarded-proto')==='https';
-  return origin===(secure?'https://':'http://')+req.headers.get('host');
-}
 const denied=()=>fail('Inicia sesión para administrar el campeonato.',401);
 // Leer la fotografía es una operación de solo lectura. La escritura usa PATCH y control de versiones.
 export async function PUT(req:NextRequest){

@@ -48,7 +48,7 @@ export default function PlanillaPartido({book,busy,process,initialGame,onExit}:P
   return <div className="mg-card act">
     {onExit?<div className="mg-top">
       <button disabled={busy} onClick={()=>{if(leave())onExit(false);}}>← Partidos</button>
-      <button disabled={busy} onClick={()=>{if(leave())onExit(true);}}>Planilla desde Dot</button>
+      <button disabled={busy} onClick={()=>{if(leave())onExit(true);}}>Fotos de planilla</button>
     </div>:<label>Buscar otra planilla
       <select disabled={busy} value={data?.partido||''} onChange={e=>select(matches.find(m=>m[0]===e.target.value))}>
         <option value="">Selecciona un partido</option>

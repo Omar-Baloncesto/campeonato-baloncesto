@@ -16,7 +16,23 @@ const initial=randomUUID(),next=randomUUID();
 process.env.TORNEO_ADMIN_PASSWORD=initial;
 process.env.TORNEO_SUPABASE_URL='https://db.invalid';
 let row={firma:randomUUID(),resumen:null},offline=false;
+const photos=new Map();
 const db=()=>({query:async(sql,values)=>{
+  if(sql.includes('campeonato.fotos_planilla')){
+    const [edicion,key,foto]=values;
+    if(edicion!=='copa')return {rows:[]};
+    const found=Array.from(photos.values()).find(x=>x.huella===key);
+    if(sql.startsWith('insert')){
+      if(found)return {rows:[]};
+      const id=randomUUID(),fecha=new Date();
+      photos.set(id,{id,fecha,huella:key,foto});
+      return {rows:[{id,fecha}]};
+    }
+    if(sql.startsWith('delete')){photos.delete(key);return {rows:[]};}
+    if(sql.includes('huella='))return {rows:found?[{id:found.id,fecha:found.fecha,ready:false}]:[]};
+    if(sql.startsWith('select foto '))return {rows:photos.has(key)?[photos.get(key)]:[]};
+    return {rows:Array.from(photos.values(),({id,fecha})=>({id,fecha,ready:false}))};
+  }
   if(offline)throw Error('Sin conexión');
   if(sql.startsWith('select firma,resumen'))return {rows:[{...row}]};
   assert.match(sql,/update campeonato\.acceso_admin .* where id=1 and firma=\$2/);
@@ -83,4 +99,39 @@ test('Acceso · un solo cambio simultáneo, renovación local y cierre de otras 
   assert.equal(final.status,200);
   assert.equal(await check(renewed),401);
   assert.equal((await api.POST(request({password:newer}))).status,200);
+});
+
+test('Fotos · carga directa privada, consulta desde otra sesión, repetición y eliminación',async()=>{
+  const fotos=require('../app/api/gestion/fotos/route.ts');
+  const sharp=require('sharp');
+  const image=await sharp({create:{width:1000,height:1300,channels:3,background:'white'}}).jpeg().toBuffer();
+  const token=()=> 'gestion_baloncesto='+auth.issue(row,'gestion');
+  const first=token();
+  const photo=(method,cookie=first,id='',body,from=origin,edition='copa')=>new NextRequest(
+    origin+'/api/gestion/fotos?torneo='+edition+(id?'&id='+id:''),{
+      method,body,headers:{host,origin:from,cookie,'x-gestion':'1','content-type':'image/jpeg'}
+    });
+  assert.equal((await fotos.PUT(photo('PUT','','',image))).status,401);
+  assert.equal((await fotos.PUT(photo('PUT',first,'',image,'https://otro.invalid'))).status,401);
+  assert.equal((await fotos.PUT(photo('PUT',first,'',Buffer.from('texto')))).status,422);
+  const saved=await fotos.PUT(photo('PUT',first,'',image));
+  assert.equal(saved.status,201);
+  const {id}=await saved.json();
+  const again=await (await fotos.PUT(photo('PUT',first,'',image))).json();
+  assert.equal(again.id,id);
+  assert.equal(again.duplicate,true);
+  const second=token();
+  const items=(await (await fotos.GET(photo('GET',second))).json()).items;
+  assert.equal(items.length,1);
+  assert.equal(items[0].id,id);
+  assert(!('foto' in items[0]));
+  assert.equal((await fotos.GET(photo('GET','',id))).status,401);
+  assert.equal((await fotos.GET(photo('GET',second,id,undefined,origin,'otro'))).status,404);
+  const preview=await fotos.GET(photo('GET',second,id));
+  assert.equal(preview.headers.get('content-type'),'image/jpeg');
+  assert.match(preview.headers.get('cache-control'),/no-store/);
+  assert.deepEqual(Buffer.from(await preview.arrayBuffer()),image);
+  assert.equal((await fotos.DELETE(photo('DELETE','',id))).status,401);
+  assert.equal((await fotos.DELETE(photo('DELETE',second,id))).status,200);
+  assert.equal((await fotos.GET(photo('GET',second,id))).status,404);
 });

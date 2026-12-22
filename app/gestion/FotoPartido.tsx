@@ -91,10 +91,10 @@ export default function FotoPartido({book,busy,lock,save}:Props){
     choose(m?.id||'');flip(!!m&&inverted(next,m.home));
   }
   return <section className="org-card photo">
-    <div className="mg-top"><div><small>Sin créditos de Vercel</small><h2>Planilla desde Dot</h2></div>
+    <div className="mg-top"><div><small>Solo administrador · Sin créditos de Vercel</small><h2>Foto de la planilla</h2></div>
       {!draft&&<label className="photo-check"><input type="checkbox" checked={test} disabled={busy} onChange={e=>{trial(e.target.checked);warn('');say('');}}/>Solo probar</label>}</div>
     {!draft&&<>
-      <CamaraDot busy={busy}/>
+      <CamaraDot edition={book.__torneo[0][0]} busy={busy} receive={value=>fromDot(decodePhoto(value))}/>
       <details className="dot-import"><summary>Recibir lectura de Dot</summary>
       <p>Si Dot te devuelve un archivo, selecciónalo aquí. Si te da una respuesta en texto, pégala y pulsa «Llenar planilla».</p>
       <input hidden type="file" accept=".json,.txt,application/json,text/plain" ref={fileInput} onChange={e=>read(e.currentTarget,true)}/>
@@ -131,6 +131,7 @@ export default function FotoPartido({book,busy,lock,save}:Props){
       </div>
       {chosenMatch?<b>Fixture · {chosenMatch.id} · {chosenMatch.date} · {chosenMatch.home} vs. {chosenMatch.away}</b>:
         <p role="alert">No hay un encuentro único con estos datos. Revisa fecha, equipos y número con el papel. Si fue aplazado, corrige primero el Fixture.</p>}
+      {chosenMatch?.done&&<p className="photo-notice">Resultado registrado · {chosenMatch.home} {chosenMatch.scores.join(' – ')} {chosenMatch.away}. Esta lectura es solo para comparar. Para corregir, abre el partido guardado.</p>}
       {preview&&<Cancha paper={preview}/>}
       {problem&&<p role="alert">{problem}</p>}
       <details><summary>Datos del partido, árbitros y mesa</summary><div className="org-grid">
@@ -173,7 +174,7 @@ export default function FotoPartido({book,busy,lock,save}:Props){
         </fieldset>;
       })}</div>
       {chosenMatch?.done&&!test&&<p role="alert">El resultado ya está guardado. Para corregirlo, abre la planilla guardada desde Fixture.</p>}
-      {show&&<p>Comprueba el partido, la fecha y ambos equipos. Al confirmar se actualizará el campeonato del grupo.</p>}
+      {show&&!chosenMatch?.done&&<p>Comprueba el partido, la fecha y ambos equipos. Al confirmar se actualizará el campeonato del grupo.</p>}
       <div className="mg-actions"><button onClick={clear}>Descartar lectura</button>
         <button className="mg-main" disabled={!chosenMatch||!!problem||(!test&&chosenMatch.done)} onClick={()=>{
           if(!test&&!show){expand(true);return;}
