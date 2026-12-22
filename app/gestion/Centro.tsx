@@ -91,7 +91,7 @@ export default function Centro({book,archives,send,planilla}:Props){
           <div><span>{m.label} · {m.date||'Sin fecha'} {m.time} {m.absent&&' · '+(m.absent.startsWith('R')?'Inferioridad':'W.O.')}</span>
             {[m.home,m.away].map((v,i)=><div key={i} className="org-side"><strong>{v||'Por definir'}</strong><b>{m.done?m.scores[i]:'–'}</b></div>)}
           </div>
-          <div className="game-tools">{!m.absent&&!m.blocked&&planilla&&<button className="mg-main" onClick={()=>planilla(m.key||'KO-'+m.index)}>Planilla</button>}<button onClick={()=>open(m)}>{m.done?'Editar':m.blocked?'Programar':'Registrar'}</button></div>
+          <div className="game-tools">{!m.absent&&!m.blocked&&planilla&&<button className="mg-main" onClick={()=>planilla(m.key||'KO-'+m.index)}>{m.done?'Ver planilla':'Anotar a mano'}</button>}<button onClick={()=>open(m)}>{m.done?'Editar marcador':m.blocked?'Programar':'Solo marcador'}</button></div>
         </div>)}
       </div>
       <div className="org-card org-rank"><small>{pool&&book.RankingFinal[2]?.[1]?'Eliminación':pool?'Ranking de grupos':'Fase regular'}</small><h2>Clasificación</h2>

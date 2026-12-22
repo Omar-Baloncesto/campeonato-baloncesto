@@ -62,10 +62,10 @@ export default function Gestion(){
       const versions=Object.fromEntries(state!.sections.map(s=>[s.name,s.version]));
       const edit={planilla};
       const {affected}=await call('PATCH',{edit,versions,preview:true}) as {affected:string[]};
-      if(!affected.length){setInfo('El partido ya estaba procesado.');return;}
+      if(!affected.length){advancedMode(false);chooseGame('');setInfo('El partido ya estaba procesado.');return;}
       if(!window.confirm(description+'\n\nSe actualizará la planilla y se reemplazarán los datos de este partido en '+affected.map(k=>sections[k]?.label||'historial').join(', ')+'. ¿Confirmas?'))return;
       await call('PATCH',{edit,versions});
-      setState(await call());advancedMode(false);chooseGame('');setInfo('Partido procesado. '+description);
+      setState(await call());advancedMode(false);chooseGame('');setInfo('Partido procesado. '+description);window.scrollTo(0,0);
     }finally{setBusy(false);}
   }
   const rows=selected?.rows||[];
@@ -99,6 +99,13 @@ export default function Gestion(){
     close();setInfo('Cambios guardados.');if(!edit.row&&page>0&&filtered.length===page*pageSize+1)setPage(page-1);
     setState(await call());
   }
+  if(state&&advanced&&section==='PLANILLA'&&game)return <div className={'management '+sport}>
+    <PlanillaPartido initialGame={game} book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))}
+      busy={busy} process={processMatch} onExit={photo=>{
+        chooseGame('');advancedMode(false);setInfo('');setError('');
+        requestAnimationFrame(()=>{document.querySelector(photo?'.management .photo':'.management .org-board')?.scrollIntoView({block:'start'});});
+      }}/>
+  </div>;
   return <div className={'management '+sport}>
     <div className="mg-top">
       <div><small>Administración · {sport}</small><h1>Gestión del campeonato</h1></div>
