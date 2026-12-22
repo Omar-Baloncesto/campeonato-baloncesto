@@ -4,8 +4,12 @@ import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 import {connected,readState,sport,commit,rpc,type Book} from '../../lib/torneo-db';
 import {randomUUID} from 'node:crypto';
 import {start,matches,result,sync,addPlayers,playoffSheet} from '../../lib/formato';
+import {archiveIndex,archiveNext,getPdf} from '../../lib/archivo';
+import {readImage} from './vision';
+import {canScan} from '../../lib/foto';
 import {apply,positions} from '../../lib/recalcular';
 
+export const maxDuration=110;
 const cookie='gestion_'+sport;
 const password=process.env.TORNEO_ADMIN_PASSWORD;
 const duration=60*60*6;
@@ -29,6 +33,17 @@ function sameOrigin(req:NextRequest){
   return origin===(secure?'https://':'http://')+req.headers.get('host');
 }
 const denied=()=>fail('Inicia sesión para administrar el campeonato.',401);
+// Leer la fotografía es una operación de solo lectura. La escritura usa PATCH y control de versiones.
+export async function PUT(req:NextRequest){
+  if(!authorized(req)||!sameOrigin(req))return denied();
+  const limit=3500000;
+  if(req.headers.get('content-type')!=='image/jpeg'||Number(req.headers.get('content-length'))>limit)
+    return fail('Usa una fotografía JPG de hasta 3,5 MB.',413);
+  const bytes=Buffer.from(await req.arrayBuffer());
+  if(bytes.length>limit||bytes.length<200||bytes[0]!==255||bytes[1]!==216||bytes[2]!==255)return fail('La foto no es válida.');
+  try{return json({readings:await readImage(bytes)});}
+  catch(e){return fail(e instanceof Error?e.message:'No se pudo leer la imagen.',422);}
+}
 export async function POST(req:NextRequest){
   if(!sameOrigin(req))return denied();
   if(!connected || !password || password.length<16)return fail('La administración aún no está configurada.',503);
@@ -46,12 +61,21 @@ export async function DELETE(req:NextRequest){
 }
 export async function GET(req:NextRequest){
   if(!authorized(req))return denied();
-  try{const [state,archives]=await Promise.all([readState(),rpc('archivo',{})]);return json({...state,archives});}
+  try{
+    const id=req.nextUrl.searchParams.get('pdf');
+    if(id!==null)return await getPdf(id)??fail('PDF pendiente o no disponible.',404);
+    const [state,archives,pdfs]=await Promise.all([readState(),rpc('archivo',{}),archiveIndex().catch(()=>null)]);
+    return json({...state,archives,pdfs});
+  }
   catch{return fail('No se pudo consultar el proyecto. Vuelve a intentarlo.',503);}
 }
 export async function PATCH(req:NextRequest){
   if(!authorized(req)||!sameOrigin(req))return denied();
   const input=await req.json().catch(()=>null);
+  if(input?.archivar===true){
+    try{await archiveNext();return json({ok:true});}
+    catch{return fail('El PDF sigue pendiente. Revisa el acceso a PLANILLA en Google y vuelve a intentar.',503);}
+  }
   if(!input?.edit||!input.versions)return fail('No se recibió la edición.');
   try{
     const state=await readState();
@@ -65,6 +89,7 @@ export async function PATCH(req:NextRequest){
     }
     try{
       const action=input.edit.action;
+      if(input.edit.foto)canScan(book,input.edit.planilla?.partido);
       if(action==='new')start(book,input.edit.setup,randomUUID());
       else if(action==='draw'){
         if(!book.TablaPosiciones.some(r=>r[8]==='SORTEO PENDIENTE'))throw Error('No hay sorteos pendientes.');
@@ -88,7 +113,9 @@ export async function PATCH(req:NextRequest){
     }
     const affected=state.sections.filter(s=>JSON.stringify(book[s.name])!==JSON.stringify(s.rows)).map(s=>s.name);
     if(input.preview)return json({affected,matches:matches(book)});
-    await commit(state,book);
+    const acta=input.edit.planilla&&affected.length?book.PLANILLA:undefined;
+    await commit(state,book,acta);
+    if(acta)await archiveNext().catch(()=>false);
     revalidatePath('/','layout');
     return json({ok:true,affected});
   }catch(e){

@@ -1,7 +1,7 @@
 import https from 'https';
 import crypto from 'crypto';
 
-const SPREADSHEET_ID = '1JF2vVbrnMYTMC3WrOVVv-vkTICBxh06S0t-40cyPIo0';
+export const SPREADSHEET_ID = '1JF2vVbrnMYTMC3WrOVVv-vkTICBxh06S0t-40cyPIo0';
 
 function getAgent(): https.Agent | undefined {
   const proxyUrl =
@@ -76,7 +76,7 @@ function loadServiceAccount(): ServiceAccount | null {
 
 let tokenCache: { token: string; expires: number } | null = null;
 
-async function getAccessToken(): Promise<string | null> {
+export async function getAccessToken(): Promise<string | null> {
   const sa = loadServiceAccount();
   if (!sa) return null;
   if (tokenCache && tokenCache.expires > Date.now() + 60_000) return tokenCache.token;

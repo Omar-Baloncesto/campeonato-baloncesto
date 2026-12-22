@@ -9,6 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@vercel/oidc": "^6.0.7",
     "googleapis": "^171.4.0",
     "html2canvas-pro": "^2.0.2",
     "jspdf": "^4.2.1",

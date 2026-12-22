@@ -233,6 +233,7 @@ export function playoffSheet(b:Book,sheet:Planilla){
   copy.FIXTURE=[b.FIXTURE[0],[sheet.partido,'1',m.home,'vs',m.away,m.date,m.time]];
   copy.ListaEquipos=[['','','','','',m.home],['','','','','',m.away]];
   procesar(copy,sheet);
+  b.PLANILLA=copy.PLANILLA;
   b.__torneo=b.__torneo.filter(row=>row[0]!==sheet.partido);
   result(b,{stage:m.stage,index:m.index,date:toISO(m.date),time:time24(m.time),absent:'',points:sheet.lados.map(l=>l.periodos)});
   b.__torneo.push([sheet.partido,JSON.stringify(sheet)]);

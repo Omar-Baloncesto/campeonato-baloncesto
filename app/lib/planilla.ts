@@ -15,7 +15,7 @@ export function teamFields(side:number):Field[]{
   return fields;
 }
 export const teamFouls=(side:number,q:number)=>Array.from({length:4},(_,i)=>[7+side*24+2*Math.floor(q/2),9+6*(q%2)+i]);
-const editable:number[][]=[...officialFields.map(([r,c])=>[r,c])];
+export const editable:number[][]=[...officialFields.map(([r,c])=>[r,c])];
 for(const side of [0,1]){
   editable.push(...teamFields(side).map(([r,c])=>[r,c]));
   for(let q=0;q<4;q++)editable.push(...teamFouls(side,q));
@@ -167,6 +167,7 @@ export function procesar(book:Book,data:Planilla){
     if(typeof value!=='string'||value.length>100)throw Error('Revisa los datos de mesa y las faltas.');
     p[r][c]=value.trim();
   }
+  if(!p[2][4])p[2][4]=book.__torneo?.[0]?.[1]||'';
   p[64][26]=totales[0]>totales[1]?m[2]:m[4];
   p[3][4]=m[0];
   m[9]=String(totales[0]-totales[1]);

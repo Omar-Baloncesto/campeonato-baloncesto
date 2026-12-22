@@ -1,5 +1,5 @@
 import 'server-only';
-import {queryTorneo} from './gestor-pg';
+import {db,queryTorneo} from './gestor-pg';
 
 export const sport = 'baloncesto';
 export const connected = Boolean(process.env.TORNEO_SUPABASE_URL);
@@ -42,12 +42,24 @@ export async function rowsFor(name:string, range?:string):Promise<string[][]> {
   return rows.slice(start,end).map(r=>r.slice(col(m[1])-1,col(m[3]||m[1])));
 }
 
-export async function commit(before:State, next:Book) {
+export async function commit(before:State, next:Book,acta?:string[][]) {
   const cambios:Book={};
   const versiones:Record<string,number>={};
   for (const s of before.sections) {
     versiones[s.name]=s.version;
     if (JSON.stringify(s.rows)!==JSON.stringify(next[s.name])) cambios[s.name]=next[s.name];
+  }
+  if(acta&&process.env.TORNEO_DB_PASSWORD){
+    // Una sola transacción para el resultado y la copia que se exportará, incluso si Google está caído.
+    const [edicion,titulo]=next.__torneo[0];
+    try{
+      await db().query('with guardado as materialized (select public.torneo_guardar($1,$2,$3) as revision) insert into campeonato.actas_pdf(edicion,titulo,partido,datos) select $4,$5,$6,$7::jsonb from guardado',
+        [sport,cambios,versiones,edicion,titulo,acta[3][4],JSON.stringify(acta)]);
+      return 1;
+    }catch(e){
+      if(e instanceof Error&&'code' in e&&e.code==='40001')throw Error('version_conflict');
+      throw Error('No se pudo guardar la planilla.');
+    }
   }
   return rpc<number>('guardar',{deporte:sport,cambios,versiones});
 }

@@ -8,6 +8,8 @@ import type {Planilla} from '../lib/planilla';
 import './gestion.css';
 import {daysIn} from '../lib/competencia';
 import Centro from './Centro';
+import Archivo,{type Pdf} from './Archivo';
+import FotoPartido from './FotoPartido';
 
 async function call(method='GET',body?:object) {
   const res=await fetch('/api/gestion',{method,cache:'no-store',headers:{'Content-Type':'application/json','X-Gestion':'1'},
@@ -115,7 +117,17 @@ export default function Gestion(){
       <h2>Acceso del organizador</h2>
       <label>Clave de administración<input type="password" autoComplete="current-password" name="password" required/></label>
       <button className="mg-main" disabled={busy}>{busy?'Consultando…':'Entrar'}</button>
-    </form>:!advanced?<Centro archives={('archives' in state?state.archives:[]) as import('../lib/competencia').Archive[]}
+    </form>:!advanced?<>
+    <FotoPartido busy={busy} lock={setBusy} book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))} save={async planilla=>{
+      const versions=Object.fromEntries(state.sections.map(s=>[s.name,s.version]));
+      await call('PATCH',{edit:{planilla,foto:true},versions});
+      setInfo('');setError('');
+      try{setState(await call());}catch{setInfo('Resultado guardado. Actualiza la pantalla para ver los cambios.');}
+    }}/>
+    <Archivo pdfs={(state as State&{pdfs:Pdf[]|null}).pdfs} busy={busy} exportar={()=>run(async()=>{
+      await call('PATCH',{archivar:true});setState(await call());
+    })}/>
+    <Centro archives={('archives' in state?state.archives:[]) as import('../lib/competencia').Archive[]}
       book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))}
       planilla={id=>{chooseGame(id);setSection('PLANILLA');advancedMode(true);setInfo('');setError('');window.scrollTo(0,0);}}
       send={async(edit,preview=false)=>{
@@ -123,7 +135,7 @@ export default function Gestion(){
         const response=await call('PATCH',{edit,versions,preview});
         if(!preview)setState(await call());
         return response.matches||[];
-      }}/>:<div className="mg-layout">
+      }}/></>:<div className="mg-layout">
       <aside>{Object.entries(sections).map(([key,tab])=><button key={key} aria-pressed={section===key}
         onClick={()=>{setPage(0);setSection(key);setSearch('');setInfo('');setError('');}}>{tab.label}</button>)}</aside>
       <section>

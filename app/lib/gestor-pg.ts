@@ -27,7 +27,7 @@ CMTyZKG3XEu5Ghl1LEnI3QmEKsqaCLv12BnVjbkSeZsMnevJPs1Ye6TjjJwdik5P
 o/bKiIz+Fq8=
 -----END CERTIFICATE-----`;
 let pool:Pool|undefined;
-function db(){
+export function db(){
   if(pool)return pool;
   const url=new URL(process.env.TORNEO_SUPABASE_URL||'');
   const ref=/^([a-z]{20})\.supabase\.co$/.exec(url.hostname)?.[1];

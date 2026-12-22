@@ -1,0 +1,24 @@
+.management .photo{display:grid;gap:12px;margin-top:18px;line-height:1.48;overflow-wrap:anywhere;background:linear-gradient(115deg,color-mix(in srgb,var(--m-accent) 8%,var(--m-panel)),var(--m-panel) 70%)}
+.management .photo [hidden]{display:none}
+.management .photo .mg-hint{margin:0}
+.management .photo-check,.management .photo-controls button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;font-size:15px;color:var(--m-text)}
+.management .photo-check{justify-content:flex-start;cursor:pointer}
+.management .photo-check input{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--m-accent)}
+.photo-controls,.photo-sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.management .photo-controls .mg-main{color:#101828}
+.management .photo fieldset{min-width:0;border:1px solid var(--m-line);padding:12px;border-radius:14px;display:grid;gap:12px;align-content:start}
+.photo legend{padding:0 7px;font-size:16px;font-weight:800}
+.photo-row{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.management .photo-row input{padding:6px 0;text-align:center}
+.management .photo-row label:last-child input{border-color:var(--m-accent);font-weight:800}
+.photo-roster{display:flex;gap:5px;flex-wrap:wrap}
+.management .photo-roster button{min-width:42px;padding:5px}
+.management .photo textarea{font-family:monospace;line-height:1.7;margin-bottom:0}
+.photo .photo-notice{padding:10px 14px;background:color-mix(in srgb,var(--m-accent) 12%,var(--m-panel));border-left:3px solid var(--m-accent)}
+.photo details p{margin:10px 0}
+@media(max-width:750px){.photo-sides{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.photo-controls{grid-template-columns:minmax(0,1fr)}.management .photo .mg-actions button{width:100%}}
+
+.management .archive-card{margin-top:14px;display:grid;gap:12px}
+.management .archive-card a{border-radius:9px;background:var(--m-accent);color:#15202c;padding:10px 12px;font-weight:750}
+.management .archive-card .mg-hint{margin:0}

@@ -129,3 +129,31 @@ test('Eliminatorias con acta independiente y corrección sin afectar liga',()=>{
   assert.deepEqual(b.EstadisticasJugadores,before);
   assert.deepEqual(matches(b).find(x=>x.stage==='Semifinal').scores,['2','3']);
 });
+
+const {decodePhoto,identify,fromPhoto,comparePhoto}=require('../app/lib/foto.ts');
+function sample(b){
+  const m=b.FIXTURE[1];
+  return decodePhoto({fecha:m[5],juego:'',lados:[m[2],m[4]].map((equipo,i)=>({equipo,enJuego:'00 0 2 3 4',total:i?'2':'5',
+    parciales:i?['2','0','0','0','']:['2','3','0','0',''],progresivo:i?'2:0':'2:0 5:00',faltas:'00:P1,P2',colectivas:'1 2 3 4'}))});
+}
+test('Foto · identificación por fecha, juego sin número, marcas y protección contra duplicados',()=>{
+  const b=league(4),f=sample(b);assert.equal(identify(b,f).id,'P-1');
+  assert.equal(comparePhoto(b,f,structuredClone(f)),'');
+  const planilla=fromPhoto(b,f,'P-1');apply(b,{planilla});
+  assert.equal(b.PLANILLA[15][14],'X');assert.equal(b.PLANILLA[16][16],'P2');
+  assert.equal(b.PLANILLA[14][21],'0');assert.equal(b.PLANILLA[17][21],'00');
+  assert.throws(()=>fromPhoto(b,f,'P-1'));assert.deepEqual(fromPhoto(b,f,'P-1',false,true),planilla);
+});
+test('Foto · lectura incierta, dorsal distinto, asistencia, marca omitida y corte de cuarto',()=>{
+  const b=league(5),f=sample(b),g=structuredClone(f);
+  assert.ok(comparePhoto(b,f));g.lados[0].progresivo='2:0 5:2';assert.ok(comparePhoto(b,f,g));
+  for(const change of [{enJuego:'0 2 3 4'},{progresivo:'5:00'},{parciales:['1','4','0','0','']},{total:'4'}]){
+    const v=structuredClone(f);Object.assign(v.lados[0],change);assert.throws(()=>fromPhoto(b,v,'P-1'));
+  }
+  assert.equal(identify(b,{...f,fecha:'01/01/2000'}),undefined);
+});
+test('Foto · equipos en orden inverso y doble cero',()=>{
+  const b=league(10),f=sample(b);f.lados.reverse();
+  const acta=fromPhoto(b,f,identify(b,f).id,true);
+  assert.deepEqual(acta.lados[0].canastas,[{numero:'0',valor:2},{numero:'00',valor:3}]);
+});
