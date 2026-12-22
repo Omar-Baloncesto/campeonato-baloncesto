@@ -78,7 +78,9 @@ export default function FotoPartido({book,busy,lock,save}:Props){
         if(!r.ok||!result.readings)throw Error(result.error||'No se pudo leer la planilla.');
         readings=result.readings.map(decodePhoto);
       }
-      const [f,g]=readings;
+      // Priorizar la lectura que identifica el encuentro. Si hay dudas, siempre se revisa.
+      const rank=(f:Lectura)=>Number(!!identify(book,f))*1000+f.lados.reduce((n,s)=>n+tokens(s.progresivo).filter(p=>!p.includes('?')).length,0);
+      const [f,g]=readings.sort((a,b)=>rank(b)-rank(a));
       const m=identify(book,f),rev=!!m&&inverted(f,m.home);
       const reason=imported?'Lectura importada. Comprueba los datos antes de continuar.':comparePhoto(book,f,g);
       review(f);second(g);choose(m?.id||'');flip(rev);say('');note(reason);
@@ -121,13 +123,29 @@ export default function FotoPartido({book,busy,lock,save}:Props){
       <div className="photo-sides">{draft.lados.map((s,i)=>{
         const t=chosenMatch?(i===Number(reverse)?chosenMatch.home:chosenMatch.away):s.equipo;
         const players=nomina(book,t).map(p=>p[3]),active=tokens(s.enJuego);
-        const alt=other?.lados[i];
+        const alt=other?.lados[i],pairs=tokens(s.progresivo);
+        const doubtful=pairs.map((pair,index)=>{
+          const [point,n]=pair.split(':');
+          const option=tokens(alt?.progresivo||'').find(x=>x.split(':')[0]===point)?.split(':')[1];
+          return {point,n,option,index};
+        }).filter(({n,option})=>!players.includes(n)||!active.includes(n)||!!alt&&n!==option);
         return <fieldset key={i}><legend>{i?'B':'A'} · {t}</legend>
           <div className="photo-row">{[...s.parciales,s.total].map((v,j)=><label key={j}>{['C1','C2','C3','C4','Extra','Final'][j]}
             <input inputMode="numeric" maxLength={3} value={v} onChange={e=>change(i,j===5?{total:e.target.value}:{parciales:s.parciales.map((p,h)=>h===j?e.target.value:p)})}/>
           </label>)}</div>
+          {alt&&s.parciales.some((x,j)=>Number(x)!==Number(alt.parciales[j]))&&<p className="photo-notice">Los parciales difieren. La segunda lectura indica {alt.parciales.slice(0,4).join(' · ')} y {alt.parciales[4]||'0'} en prórroga.</p>}
           <label>Dorsales en juego<input value={s.enJuego} onChange={e=>change(i,{enJuego:e.target.value})}/></label>
+          {active.some(n=>!players.includes(n))&&<p className="photo-notice">Sin inscripción · {active.filter(n=>!players.includes(n)).join(', ')}. Confirma el dorsal en el papel antes de cambiarlo. El 0 y el 00 son distintos.</p>}
           <div className="photo-roster">{players.map(n=><button key={n} aria-pressed={active.includes(n)} onClick={()=>change(i,{enJuego:(active.includes(n)?active.filter(p=>p!==n):[...active,n]).join(' ')})}>{n}</button>)}</div>
+          {!!doubtful.length&&<div className="photo-notice"><strong>Revisar dorsales · {doubtful.length}</strong>
+            <p>Comprueba el dorsal escrito junto a cada punto acumulado. Las opciones incluyen a todos los inscritos.</p>
+            <div className="org-grid">{doubtful.map(({point,n,option,index})=><label key={index}>Punto {point} · {n||'?'}{option&&option!==n?' o '+option:''}
+              <select value={n||''} onChange={e=>{
+                const value=e.target.value;
+                change(i,{progresivo:pairs.map((p,j)=>j===index?point+':'+value:p).join(' ')});
+              }}>{!players.includes(n)&&<option value={n||''}>{n||'?'} · Verificar</option>}
+              {players.map(num=><option key={num} value={num}>{num}{active.includes(num)?'':' · sin X'}</option>)}</select>
+            </label>)}</div></div>}
           <label>Progresivo · acumulado y dorsal<textarea rows={4} spellCheck={false} value={s.progresivo} onChange={e=>change(i,{progresivo:e.target.value})}/></label>
           <p className="mg-hint">Por ejemplo, 2:7 5:00 indica dos puntos del 7 y un triple del 00.</p>
           <details><summary>Faltas, tiempos muertos y técnicos</summary>
