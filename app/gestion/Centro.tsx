@@ -3,15 +3,15 @@ import {useState,useRef} from 'react';
 import {matches,champion,podium} from '../lib/formato';
 import {titleOf,modeOf,norm,toISO,time24,type Match,type Result} from '../lib/competencia';
 import {sport,type Book} from '../lib/gestion-model';
-import Nuevo,{Roster,type Send} from './Nuevo';
+import Nuevo,{type Send} from './Nuevo';
 import './centro.css';
 
 const pool=String(sport)==='billar';
 const id=(m:Match)=>m.stage+m.index;
-type Props={book:Book;send:Send;planilla?:(id:string)=>void};
-export default function Centro({book,send,planilla}:Props){
+type Props={view:string;book:Book;send:Send;planilla?:(id:string)=>void};
+export default function Centro({view,book,send,planilla}:Props){
+  const [name,rename]=useState(titleOf(book));
   const [create,toggle]=useState(false);
-  const [team,pick]=useState(''),[players,write]=useState('');
   const [q,search]=useState(''),[stage,select]=useState(''),[status,filter]=useState('');
   const [error,warn]=useState(''),[notice,info]=useState('');
   const [busy,wait]=useState(false);
@@ -47,35 +47,33 @@ export default function Centro({book,send,planilla}:Props){
     <button className="mg-main" onClick={()=>toggle(true)}>+ Nuevo campeonato</button>
   </section>;
   return <div className="org">
-    <div className="org-card org-cover">
+    {view!=='fixture'&&<div className="org-card org-cover">
       <div className="mg-top"><div><small>{modeOf(book)} · {win?'Finalizado':all.find(m=>!m.done&&!m.blocked)?.stage||'En curso'}</small><h2>{titleOf(book)}</h2></div>
         <button disabled={busy} className="mg-main" onClick={()=>toggle(true)}>+ Nuevo campeonato</button></div>
       <div className="mg-top"><b>{win?'Campeón · '+win:'Progreso del torneo'}</b><span>{done} de {all.length} partidos</span></div>
+      <p>Para empezar, crea el torneo, inscribe jugadores, forma equipos y revisa el calendario. Cada partido se registra en Planilla.</p>
+      <details><summary>Editar nombre del campeonato</summary>
+        <div className="org-grid">
+          <label>Nombre<input value={name} maxLength={90} onChange={e=>rename(e.target.value)}/></label>
+          <button disabled={busy||!name.trim()||name.trim()===titleOf(book)} onClick={async()=>{
+            wait(true);warn('');info('');
+            try{await send({action:'title',title:name});info('Nombre guardado.');}
+            catch(e){warn((e as Error).message);}finally{wait(false);}
+          }}>Guardar nombre</button>
+        </div>
+      </details>
       <progress value={done} max={all.length||1}/>
-    </div>
+    </div>}
     {book.TablaPosiciones.some(r=>r[8]==='SORTEO PENDIENTE')&&<div className="org-card">
       <h2>Empate al cierre de la liga</h2><p>Agotados los criterios deportivos, se requiere sorteo. Se guardará el orden en Desempates y se habilitarán los cruces.</p>
       <button disabled={busy} onClick={async()=>{
         if(!confirm('¿Realizar y registrar el sorteo definitivo de los equipos empatados?'))return;
         wait(true);try{await send({action:'draw'});info('Sorteo guardado.');}catch(e){warn((e as Error).message);}finally{wait(false);}
       }}>Sortear desempate</button></div>}
-    <details className="org-card"><summary>Nóminas · Añadir jugadores</summary>
-      <div className="org-grid">
-        <label>Equipo<select value={team} onChange={e=>{pick(e.target.value);write("");}}><option value="">Selecciona un equipo</option>
-          {book.EQUIPOS.slice(1).filter(t=>t[1]).map(t=><option key={t[0]} value={t[0]}>{t[1]}</option>)}</select></label>
-      </div>
-      {team&&<div>{book.JUGADORES.slice(1).filter(p=>p[2]===team&&p[1]).map(p=>'#'+p[3]+' '+p[1]).join(' · ')}</div>}
-      <Roster key={team} name={team} value={players} onChange={write}/>
-      <button disabled={!team||!players.trim()||busy} onClick={async()=>{
-        wait(true);warn('');info('');
-        try{await send({action:'roster',team,players});write('');info('Nómina actualizada.');}
-        catch(e){warn((e as Error).message);}finally{wait(false);}
-      }}>Guardar jugadores</button>
-    </details>
     {error&&!edit&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
-    <div className="org-board">
+    {view==='fixture'&&<div className="org-board">
       <div className="org-card">
-        <div className="mg-top"><h2>Partidos</h2><span>{visible.length} visibles</span></div>
+        <div className="mg-top"><h2>Fixture · Partidos</h2><span>{visible.length} visibles</span></div>
         <div className="org-grid">
           <input type="search" aria-label="Buscar partido" placeholder="Nombre, fecha o partido" value={q} onChange={e=>search(e.target.value)}/>
           <select aria-label="Fase" value={stage} onChange={e=>select(e.target.value)}><option value="">Todas las fases</option>{[...new Set(all.map(m=>m.stage))].map(v=><option key={v}>{v}</option>)}</select>
@@ -86,13 +84,13 @@ export default function Centro({book,send,planilla}:Props){
           <div><span>{m.label} · {m.date||'Sin fecha'} {m.time} {m.absent&&' · '+(m.absent.startsWith('R')?'Inferioridad':'W.O.')}</span>
             {[m.home,m.away].map((v,i)=><div key={i} className="org-side"><strong>{v||'Por definir'}</strong><b>{m.done?m.scores[i]:'–'}</b></div>)}
           </div>
-          <div className="game-tools">{!m.absent&&!m.blocked&&planilla&&<button className="mg-main" onClick={()=>planilla(m.key||'KO-'+m.index)}>{m.done?'Ver planilla':'Anotar a mano'}</button>}<button onClick={()=>open(m)}>{m.done?'Editar marcador':m.blocked?'Programar':'Solo marcador'}</button></div>
+          <div className="game-tools">{!m.absent&&!m.blocked&&planilla&&<button className="mg-main" onClick={()=>planilla(m.key||'KO-'+m.index)}>{m.done?'Ver planilla':'Anotar a mano'}</button>}<button onClick={()=>open(m)}>{m.done?'Fecha o marcador':m.blocked?'Programar':'Programar o anotar'}</button></div>
         </div>)}
       </div>
       <div className="org-card org-rank"><small>{pool&&book.RankingFinal[2]?.[1]?'Eliminación':pool?'Ranking de grupos':'Fase regular'}</small><h2>Clasificación</h2>
         {podium(book).map(([name,value],i)=><div className="org-side org-line" key={i}><div>{i+1}. {name}</div><span>{value}</span></div>)}
       </div>
-    </div>
+    </div>}
     <dialog ref={dialog} onCancel={e=>{e.preventDefault();if(!busy)close();}}>
       {selected&&edit&&<form onSubmit={e=>{e.preventDefault();save();}}>
         <div className="mg-top"><h2>{selected.label}</h2><button type="button" disabled={busy} onClick={close}>Cerrar</button></div>

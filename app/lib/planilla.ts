@@ -8,10 +8,10 @@ type Field=[number,number,string];
 export const officialFields:Field[]=[[2,4,'Competencia'],[3,12,'Lugar'],[2,25,'Árbitro principal'],[3,24,'Árbitro 1'],[3,31,'Árbitro 2'],[54,8,'Apuntador'],[56,8,'Asistente de mesa'],[58,8,'Cronometrista'],[60,8,'Operador del reloj'],[67,29,'Hora de finalización']];
 export function teamFields(side:number):Field[]{
   const base=side*24;
-  const fields:Field[]=[[base+27,4,'Entrenador'],[base+28,4,'Asistente'],[base+11,8,'HCC']];
+  const fields:Field[]=[[base+27,4,'Entrenador'],[base+28,4,'Asistente'],[base+11,9,'HCC']];
   for(const row of [7,9,11])for(let j=0;j<(row===7?2:3);j++)
-    fields.push([base+row,1+j,(row===7?'1.ª mitad':row===9?'2.ª mitad':'Prórroga')+' · tiempo '+(j+1)]);
-  for(const r of [27,28])for(let j=0;j<3;j++)fields.push([base+r,15+j,(r===27?'Entrenador':'Asistente')+' · falta '+(j+1)]);
+    fields.push([base+row,(row===11?3:1)+j,(row===7?'1.ª mitad':row===9?'2.ª mitad':'Prórroga')+' · tiempo '+(j+1)]);
+  for(const r of [27,28])for(let j=0;j<3;j++)fields.push([base+r,17+j,(r===27?'Entrenador':'Asistente')+' · falta '+(j+1)]);
   return fields;
 }
 export const teamFouls=(side:number,q:number)=>Array.from({length:4},(_,i)=>[7+side*24+2*Math.floor(q/2),9+6*(q%2)+i]);
@@ -34,6 +34,7 @@ const col=(side:number,pos:number)=>21+3*side+4*Math.floor(pos/40);
 
 export function partidoActual(book:Book){
   const p=book.PLANILLA;
+  if(!p[0]||!p[3])return;
   const equipos=[p[0][3],p[0][24]];
   if(p[3][4])return book.FIXTURE.slice(1).find(m=>m[0]===p[3][4]&&equipos.includes(m[2])&&equipos.includes(m[4]));
   return book.FIXTURE.slice(1).find(m=>fecha(m[5])===fecha(p[2][12])&&equipos.includes(m[2])&&equipos.includes(m[4]));
@@ -97,6 +98,7 @@ export function procesar(book:Book,data:Planilla){
   const asistencias=data.lados.some(t=>t.jugadores.length);
   if(!asistencias&&data.lados.some(t=>t.canastas.length))throw Error("Marca a quienes jugaron para registrar las anotaciones.");
   const p=book.PLANILLA,actual=partidoActual(book)===m;
+  if(!actual)for(const r of [11,35])for(const c of [1,2,8])p[r][c]='';
   const registros=book.ListaEquipos.filter(r=>r[5]&&book.EQUIPOS.slice(1).some(t=>t[1]===r[5]));
   const jornada=Number(m[1]);
   const totales:number[]=[];
@@ -125,7 +127,7 @@ export function procesar(book:Book,data:Planilla){
     const stats=book.EstadisticasJugadores,asis=book.AsistenciasJugadores;
     const start=stats.findIndex(r=>r[0]==='Equipo: '+equipo),a=asis.findIndex(r=>r[0]==='Equipo: '+equipo);
     if(start<0||a<0)throw Error('No se encontró el bloque de '+equipo+'.');
-    if(asistencias)asis[a+2][jornada]='1';
+    asis[a+2][jornada]=asistencias?'1':'';
     for(let i=0;i<12;i++){
       const row=p[15+side*24+i],player=roster[i];
       if(!actual)row.splice(15,5,'','','','','');
@@ -136,7 +138,7 @@ export function procesar(book:Book,data:Planilla){
       const att=asis.slice(a+3,a+15).find(r=>r[0]===player[1]);
       if(!line||!att)throw Error('Falta un jugador en las estadísticas o asistencias de '+equipo+'.');
       anotaciones.get(player[3])!.forEach((x,k)=>{line[jornada+k*(daysIn(stats)+1)]=String(x);});
-      if(asistencias)att[jornada]=row[14]?'1':'0';
+      att[jornada]=asistencias?(row[14]?'1':'0'):'';
     }
     const record=registros[(book.FIXTURE.indexOf(m)-1)*2+side];
     if(!record||record[5]!==equipo)throw Error('El orden de los equipos no coincide con Marcadores por periodo.');
@@ -160,8 +162,8 @@ export function procesar(book:Book,data:Planilla){
       for(const c of [1,2,3,4,9,10,11,12,15,16,17,18])p[row][c]='';
     }
     for(const [r,c] of [[2,25],[3,24],[3,31],[51,17],[54,8],[58,8],[64,26],[67,29]])p[r][c]='';
-    p[2][12]=m[5];p[2][18]=m[6]||'';
   }
+  p[2][12]=m[5];p[2][18]=m[6]||'';
   if(data.acta||!actual)for(const [r,c] of editable){
     const value=data.acta?.[cellKey(r,c)]??'';
     if(typeof value!=='string'||value.length>100)throw Error('Revisa los datos de mesa y las faltas.');

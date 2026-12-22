@@ -3,6 +3,10 @@ import {useRef,useState} from 'react';
 import type {Book} from '../lib/gestion-model';
 import {nomina,officialFields,type Planilla} from '../lib/planilla';
 import {comparePhoto,decodePhoto,fromPhoto,identify,inverted,photoGames,tokens,type Lectura,type FotoLado} from '../lib/foto';
+import {pedido,leerDot} from '../lib/lectura-dot';
+import {papel} from '../lib/papel';
+import {gameRows} from '../lib/formato';
+import Cancha from '../planilla/Cancha';
 import './foto.css';
 
 async function jpeg(file:File){
@@ -27,13 +31,14 @@ async function jpeg(file:File){
     throw Error('Prueba con una imagen más liviana.');
   }finally{URL.revokeObjectURL(src);}
 }
-type Props={book:Book;busy:boolean;lock:(v:boolean)=>void;save:(p:Planilla)=>Promise<void>};
+type Props={book:Book;busy:boolean;lock:(v:boolean)=>void;save:(p:Planilla,f:Lectura)=>Promise<void>};
 export default function FotoPartido({book,busy,lock,save}:Props){
   const camera=useRef<HTMLInputElement>(null),gallery=useRef<HTMLInputElement>(null),fileInput=useRef<HTMLInputElement>(null);
   const games=photoGames(book).filter(m=>!m.blocked);
   const [status,say]=useState(''),[error,warn]=useState('');
   const [test,trial]=useState(false),[chosen,choose]=useState(''),[reverse,flip]=useState(false);
   const [draft,review]=useState<Lectura>(),[other,second]=useState<Lectura>();
+  const [text,paste]=useState('');
   const [hint,note]=useState('');
   const chosenMatch=games.find(m=>m.id===chosen);
   const [show,expand]=useState(false);
@@ -52,13 +57,18 @@ export default function FotoPartido({book,busy,lock,save}:Props){
       return;
     }
     say('Guardando la planilla y actualizando estadísticas…');
-    await save(sheet);
+    await save(sheet,f);paste('');
     clear();say('Publicado · '+title+'. Estadísticas actualizadas.');
   }
   async function run(work:()=>Promise<void>){
     lock(true);warn('');say('');
     try{await work();}catch(e){say('');warn(e instanceof Error?e.message:'Revisa la conexión y actualiza antes de volver a intentarlo.');}
     finally{lock(false);}
+  }
+  function fromDot(f:Lectura){
+    const m=identify(book,f);
+    review(f);second(undefined);choose(m?.id||'');flip(!!m&&inverted(f,m.home));
+    note(f.aviso||'Verifica los datos y el acta antes de publicar.');expand(true);
   }
   function read(input:HTMLInputElement,imported=false){
     const file=input.files?.[0];input.value='';
@@ -68,12 +78,13 @@ export default function FotoPartido({book,busy,lock,save}:Props){
       let readings:Lectura[];
       if(imported){
         if(file.size>30000)throw Error('Selecciona una lectura JSON de la planilla.');
-        readings=[decodePhoto(JSON.parse(await file.text()))];
+        fromDot(leerDot(await file.text()));return;
       }else{
+        if(!confirm('Esta opción consume créditos de Vercel. Para evitar el cargo usa Dot. ¿Enviar esta foto al lector de pago?'))return;
         say('Preparando la foto…');
         const image=await jpeg(file);
         say('Comparando dos lecturas del marcador y los dorsales. Mantén abierta esta pantalla…');
-        const r=await fetch('/api/gestion',{method:'PUT',body:image,headers:{'Content-Type':'image/jpeg','X-Gestion':'1'},cache:'no-store'});
+        const r=await fetch('/api/gestion',{method:'PUT',body:image,headers:{'Content-Type':'image/jpeg','X-Gestion':'1','X-Vision':'confirmado'},cache:'no-store'});
         const result=await r.json().catch(()=>({error:'No se pudo leer la foto. Intenta de nuevo con buena conexión.'}));
         if(!r.ok||!result.readings)throw Error(result.error||'No se pudo leer la planilla.');
         readings=result.readings.map(decodePhoto);
@@ -82,41 +93,69 @@ export default function FotoPartido({book,busy,lock,save}:Props){
       const rank=(f:Lectura)=>Number(!!identify(book,f))*1000+f.lados.reduce((n,s)=>n+tokens(s.progresivo).filter(p=>!p.includes('?')).length,0);
       const [f,g]=readings.sort((a,b)=>rank(b)-rank(a));
       const m=identify(book,f),rev=!!m&&inverted(f,m.home);
-      const reason=imported?'Lectura importada. Comprueba los datos antes de continuar.':comparePhoto(book,f,g);
+      const reason=comparePhoto(book,f,g);
       review(f);second(g);choose(m?.id||'');flip(rev);say('');note(reason);
       if(m&&(!reason||test))await publish(f,m.id,rev,test);
     });
   }
+  let preview,problem='';
+  if(draft&&chosenMatch){
+    try{
+      const row=gameRows(book).find(m=>m[0]===chosen)!;
+      preview=papel(book,row,fromPhoto(book,draft,chosen,reverse,true),true,true);
+    }catch(e){problem=(e as Error).message;}
+  }
+  function correct(next:Lectura){
+    review(next);warn('');say('');
+    const m=identify(book,next);
+    choose(m?.id||'');flip(!!m&&inverted(next,m.home));
+  }
   return <section className="org-card photo">
-    <div className="mg-top"><div><small>Mesa de control</small><h2>Foto de la planilla</h2></div>
+    <div className="mg-top"><div><small>Sin créditos de Vercel</small><h2>Planilla desde Dot</h2></div>
       {!draft&&<label className="photo-check"><input type="checkbox" checked={test} disabled={busy} onChange={e=>{trial(e.target.checked);warn('');say('');}}/>Solo probar</label>}</div>
     {!draft&&<>
-      <p>{test?'Podrás comparar una planilla antigua sin modificar los resultados.':'Al terminar, encuadra toda la hoja de frente. Si coinciden las dos lecturas y el partido está pendiente, se publica automáticamente.'}</p>
+      <ol className="dot-steps"><li>Adjunta la foto completa en Dot junto con las instrucciones. Tapa firmas y licencias.</li>
+        <li>Si Dot no puede llenar esta página, pega aquí su respuesta o elige el archivo que te devuelva.</li>
+        <li>Comprueba la planilla y confirma para actualizar las estadísticas.</li></ol>
+      <button disabled={busy} onClick={async()=>{try{await navigator.clipboard.writeText(pedido);say('Instrucciones copiadas. Pégalas en Dot con la foto.');}catch{warn('Abre las instrucciones y cópialas manualmente.');}}}>Copiar instrucciones para Dot</button>
+      <details><summary>Ver instrucciones</summary><textarea readOnly rows={6} value={pedido} onFocus={e=>e.target.select()}/></details>
+      <label>Lectura de Dot<textarea rows={3} value={text} maxLength={30000} disabled={busy} autoCorrect="off" spellCheck={false}
+        onChange={e=>{paste(e.target.value);warn('');say('');}} placeholder="Pega aquí la respuesta completa de Dot"/></label>
+      <input hidden type="file" accept=".json,.txt,application/json,text/plain" ref={fileInput} onChange={e=>read(e.currentTarget,true)}/>
       <div className="photo-controls">
-        <button disabled={busy} className="mg-main" onClick={()=>camera.current?.click()}>
+        <button disabled={busy} onClick={()=>fileInput.current?.click()}>Elegir archivo de Dot</button>
+        <button disabled={busy||!text.trim()} className="mg-main" onClick={()=>{clear();void run(async()=>fromDot(leerDot(text)));}}>Llenar planilla</button>
+      </div>
+      <details className="paid-reader"><summary>Opcional · Cámara con créditos de Vercel</summary>
+      <p>Si las dos lecturas coinciden y el partido está pendiente, se publica automáticamente. Activa «Solo probar» para evitar publicar.</p>
+      <div className="photo-controls">
+        <button disabled={busy} onClick={()=>camera.current?.click()}>
           <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v13H2V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>
-          Tomar foto</button>
+          Tomar foto · de pago</button>
         <button disabled={busy} onClick={()=>gallery.current?.click()}>Elegir de galería</button>
       </div>
       <input hidden ref={camera} type="file" accept="image/*" capture="environment" onChange={e=>read(e.currentTarget)}/>
       <input hidden ref={gallery} type="file" accept="image/*" onChange={e=>read(e.currentTarget)}/>
       <p className="mg-hint">La foto se envía a dos modelos de IA por Vercel y consume créditos. La app no la guarda. Cubre firmas y licencias sin tapar los dorsales, las X ni el marcador.</p>
-      <details><summary>¿Ya tienes una lectura en archivo?</summary>
-        <p>Importa los datos JSON de una planilla transcrita para revisarlos sin usar créditos.</p>
-        <input hidden type="file" accept=".json,application/json" ref={fileInput} onChange={e=>read(e.currentTarget,true)}/>
-        <button disabled={busy} onClick={()=>fileInput.current?.click()}>Importar lectura</button>
       </details>
     </>}
     {status&&<p role="status">{status}</p>}
     {error&&<p role="alert">{error}</p>}
     {draft&&!busy&&<>
+      <button onClick={clear}>Descartar esta lectura</button>
       <p className="photo-notice">{test?'Prueba sin guardar. ':'Todavía no se ha publicado. '}{hint}</p>
       <strong>{draft.fecha} · {draft.lados[0].equipo} {draft.lados[0].total} – {draft.lados[1].total} {draft.lados[1].equipo}</strong>
-      <label>Partido del calendario<select value={chosen} onChange={e=>{choose(e.target.value);flip(inverted(draft,games.find(m=>m.id===e.target.value)?.home||''));warn('');}}>
-        <option value="">Selecciona el partido de la foto</option>
-        {games.map(m=><option key={m.id} value={m.id}>{m.id} · {m.date} · {m.home} vs. {m.away}{m.done?' · Registrado':''}</option>)}
-      </select></label>
-      {chosenMatch&&<label className="photo-check"><input type="checkbox" checked={reverse} onChange={e=>flip(e.target.checked)}/>El equipo A de la foto es el visitante</label>}
+      <div className="org-grid">
+        <label>Fecha del papel<input value={draft.fecha} placeholder="dd/mm/aaaa" onChange={e=>correct({...draft,fecha:e.target.value})}/></label>
+        <label>Número de juego (si figura)<input value={draft.juego} onChange={e=>correct({...draft,juego:e.target.value})}/></label>
+        {draft.lados.map((s,i)=><label key={i}>Equipo {i?'B':'A'} del papel
+          <input value={s.equipo} list="teams-from-photo" onChange={e=>correct({...draft,lados:draft.lados.map((x,j)=>i===j?{...x,equipo:e.target.value}:x)})}/></label>)}
+        <datalist id="teams-from-photo">{book.EQUIPOS.slice(1).filter(t=>t[1]).map(t=><option key={t[0]} value={t[1]}/>)}</datalist>
+      </div>
+      {chosenMatch?<b>Fixture · {chosenMatch.id} · {chosenMatch.date} · {chosenMatch.home} vs. {chosenMatch.away}</b>:
+        <p role="alert">No hay un encuentro único con estos datos. Revisa fecha, equipos y número con el papel. Si fue aplazado, corrige primero el Fixture.</p>}
+      {preview&&<Cancha paper={preview}/>}
+      {problem&&<p role="alert">{problem}</p>}
       <details><summary>Datos del partido, árbitros y mesa</summary><div className="org-grid">
         {officialFields.map(([, ,name],j)=><label key={j}>{name}<input maxLength={95} value={draft.mesa?.[j]||''} onChange={e=>review({...draft,mesa:officialFields.map((_,k)=>k===j?e.target.value:draft.mesa?.[k]||'')})}/></label>)}
       </div>{other?.mesa&&<p>Segunda lectura · {other.mesa.join(' / ')}</p>}</details>
@@ -156,11 +195,12 @@ export default function FotoPartido({book,busy,lock,save}:Props){
           {alt&&<details><summary>Ver segunda lectura</summary><p>{alt.equipo} · {alt.parciales.join(' / ')} · Total {alt.total}</p><p>En juego · {alt.enJuego}</p><p>{alt.progresivo}</p></details>}
         </fieldset>;
       })}</div>
-      {chosenMatch?.done&&!test&&<p role="alert">El resultado ya está guardado. Para corregirlo, abre Planilla en Partidos.</p>}
+      {chosenMatch?.done&&!test&&<p role="alert">El resultado ya está guardado. Para corregirlo, abre la planilla guardada desde Fixture.</p>}
       {show&&<p>Comprueba el partido, la fecha y ambos equipos. Al confirmar se actualizará el campeonato del grupo.</p>}
       <div className="mg-actions"><button onClick={clear}>Descartar lectura</button>
-        <button className="mg-main" disabled={!chosenMatch||(!test&&chosenMatch.done)} onClick={()=>{
+        <button className="mg-main" disabled={!chosenMatch||!!problem||(!test&&chosenMatch.done)} onClick={()=>{
           if(!test&&!show){expand(true);return;}
+          if(!test&&!confirm('¿Publicar la planilla '+chosen+' del '+chosenMatch?.date+' y actualizar las estadísticas?'))return;
           void run(()=>publish(draft,chosen,reverse,test));
         }}>{test?'Comprobar sin guardar':show?'Confirmar y publicar':'Revisar y publicar'}</button></div>
     </>}

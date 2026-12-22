@@ -157,3 +157,53 @@ test('Foto · equipos en orden inverso y doble cero',()=>{
   const acta=fromPhoto(b,f,identify(b,f).id,true);
   assert.deepEqual(acta.lados[0].canastas,[{numero:'0',valor:2},{numero:'00',valor:3}]);
 });
+
+const {publicSheet}=require('../app/lib/papel.ts');
+const {leerDot}=require('../app/lib/lectura-dot.ts');
+test('Dot · distinguir la ida de la vuelta y no duplicar un mismo resultado',()=>{
+ const b=league(6),f=sample(b);
+ const ida=b.FIXTURE[1],vuelta=b.FIXTURE.find(r=>r[2]===ida[4]&&r[4]===ida[2]);
+ assert.notEqual(ida[5],vuelta[5]);
+ const lectura=leerDot(JSON.stringify(f));
+ assert.throws(()=>fromPhoto(b,lectura,vuelta[0],true),/coinciden/);
+ apply(b,{planilla:fromPhoto(b,lectura,ida[0])});
+ assert.throws(()=>fromPhoto(b,lectura,ida[0]),/resultado/);
+ lectura.fecha=vuelta[5];assert.equal(identify(b,lectura).id,vuelta[0]);
+ const p=fromPhoto(b,lectura,vuelta[0],true);
+ apply(b,{planilla:p});const totals=structuredClone(b.PuntosJugadores);
+ apply(b,{planilla:p});assert.deepEqual(b.PuntosJugadores,totals);
+ assert.equal(b.__torneo.filter(r=>r[0]===vuelta[0]).length,1);
+ assert.deepEqual(vuelta.slice(7,9),['2','5']);
+ assert.equal(publicSheet(b,'').id,vuelta[0]);
+ assert.equal(publicSheet(b,ida[0]).sheet.cells[6228],'5');
+});
+test('Dot · rechazar fecha ambigua y partido que no coincide con el papel',()=>{
+ const b=league(4),f=sample(b);
+ const other=b.FIXTURE.find(r=>r[2]===f.lados[1].equipo&&r[4]===f.lados[0].equipo);
+ assert.throws(()=>fromPhoto(b,{...f,fecha:'31/02/2027'},'P-1'));
+ assert.throws(()=>fromPhoto(b,{...f,juego:'99'},'P-1'));
+ assert.throws(()=>fromPhoto(b,f,'P-1',true));
+ other[5]=f.fecha;assert.throws(()=>fromPhoto(b,f,'P-1'),/mismo día/);
+ assert.throws(()=>leerDot('texto incompleto'));
+});
+test('Planilla pública · solo datos deportivos, incluye las marcas de asistencia',()=>{
+ const b=league(4),f=sample(b);
+ f.mesa=['Copa','Sitio','Privado'];f.lados[0].tecnico='Privado';
+ const p=fromPhoto(b,f,'P-1');p.acta['15-0']='Privado';apply(b,{planilla:p});
+ const view=publicSheet(b,'P-1');
+ assert.equal(JSON.stringify(view).includes('Privado'),false);
+ assert.equal(view.sheet.cells[1514],'X');assert.equal(view.sheet.cells[1421],'0');
+ assert.equal(view.sheet.cells[1721],'00');assert.equal(view.sheet.cells[6228],'5');
+ assert.equal(view.sheet.cells[6233],'2');assert.equal(view.sheet.cells[6426],b.FIXTURE[1][2]);
+});
+test('Nómina · corregir un dorsal conserva canastas, asistencia e historial',()=>{
+ const b=league(4),m=b.FIXTURE[1],f=sample(b);apply(b,{planilla:fromPhoto(b,f,'P-1')});
+ const id=b.EQUIPOS.find(t=>t[1]===m[2])[0];
+ const i=b.JUGADORES.findIndex(p=>p[2]===id&&p[3]==='00'),row=b.JUGADORES[i].slice();row[3]='88';
+ const before=structuredClone(b.PuntosJugadores);
+ apply(b,{section:'JUGADORES',index:i,row});
+ assert.deepEqual(b.PuntosJugadores,before);
+ assert.equal(leerPlanilla(b,m).lados[0].canastas[1].numero,'88');
+ assert.equal(publicSheet(b,'P-1').sheet.cells[1721],'88');
+ const repeated=[...row];repeated[3]='0';assert.throws(()=>apply(b,{section:'JUGADORES',index:i,row:repeated}));
+});

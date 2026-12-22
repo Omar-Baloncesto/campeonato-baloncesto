@@ -1,7 +1,7 @@
 'use client';
 import {useState,useEffect} from 'react';
 import type {Book} from '../lib/gestion-model';
-import {type Setup,type Match,type Entry,parseRoster} from '../lib/competencia';
+import {type Setup,type Match,type Entry,parseRoster,unique,norm} from '../lib/competencia';
 export type Send=(edit:object,preview?:boolean)=>Promise<Match[]>;
 const colors=['#1277c7','#e15245','#17926a','#d4ac19','#7552b2','#e36924','#2b9fb0','#da4689','#526178','#8da02e'];
 function entry(i:number,name=''):Entry{
@@ -40,7 +40,7 @@ export function Roster({name,value,onChange}:{name:string;value:string;onChange:
 }
 export default function Nuevo({book,send,close}:{book:Book;send:Send;close:()=>void}){
   const key='basket.draft.'+book.__torneo?.[0]?.[0];
-  const [s,set]=useState<Setup>(()=>{
+  const [s,set]=useState<Setup & {pool?:string}>(()=>{
     try{const data=sessionStorage.getItem(key);if(data)return JSON.parse(data);}catch{}
     return {mode:'Equipos',title:'',start:new Date(Date.now()-18000000).toISOString().slice(0,10),
       time:'16:30',size:6,legs:2,days:7,duration:75,seconds:40,limit:30,teams:[]};
@@ -50,7 +50,7 @@ export default function Nuevo({book,send,close}:{book:Book;send:Send;close:()=>v
   const [error,warn]=useState(''),[preview,show]=useState<Match[]>([]);
   const n=s.size,rounds=(n-1+n%2)*s.legs,games=n*(n-1)*s.legs/2;
   function move(i:number){go(i);warn('');window.scrollTo(0,0);}
-  function change(p:Partial<Setup>){set({...s,...p});warn('');}
+  function change(p:Partial<Setup & {pool?:string}>){set({...s,...p});warn('');}
   function edit(i:number,p:Partial<Entry>){change({teams:s.teams.map((t,j)=>i===j?{...t,...p}:t)});}
   function resize(size:number){
     if(size<n&&s.teams.slice(size).some(t=>t.name||t.players)&&!confirm('¿Retirar los últimos equipos del borrador con sus jugadores?'))return;
@@ -67,23 +67,47 @@ export default function Nuevo({book,send,close}:{book:Book;send:Send;close:()=>v
     if(!names.length||names.length>s.teams.filter(t=>!t.name.trim()).length)return warn('Pega un nombre por línea, sin exceder los cupos libres.');
     change({teams:s.teams.map(t=>t.name.trim()||!names.length?t:{...t,name:names.shift()!})});write('');
   }
+  const pool=(s.pool||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const players=s.teams.flatMap(t=>t.players.split('\n').filter(Boolean).map(x=>norm(x.replace(/^#?\d+[.\s,-]+/,''))));
+  const pending=pool.filter(p=>!players.includes(norm(p)));
+  function checkNames(){
+    try{
+      unique(pool);
+      if(pool.length>n*12)throw Error('Hay más jugadores que cupos. Máximo 12 por equipo.');
+      move(3);
+    }catch(e){warn((e as Error).message);}
+  }
+  function distribute(names:string[],target?:number){
+    try{
+      const teams=structuredClone(s.teams);
+      const rows=teams.map(t=>parseRoster(t.players,t.name));
+      for(const player of names){
+        const i=target??rows.reduce((best,r,j)=>r.length<rows[best].length?j:best,0);
+        if(rows[i].length>=12)throw Error('Equipo completo. Máximo 12 jugadores.');
+        const free=Array.from({length:99},(_,k)=>String(k+1)).find(number=>!rows[i].some(p=>p[0]===number))!;
+        rows[i].push([free,player]);teams[i].players=rows[i].map(p=>p.join(' ')).join('\n');
+      }
+      change({teams});
+    }catch(e){warn((e as Error).message);}
+  }
   function discard(){try{sessionStorage.removeItem(key);}catch{} close();}
   async function draw(random:boolean,publish=false){
     if(publish&&!confirm(book.__torneo[0][0]==='vacio'?'¿Guardar y publicar este campeonato?':'¿Guardar y publicar este campeonato? El actual quedará en Torneos guardados con sus resultados.'))return;
     wait(true);warn('');
     try{
+      if(pending.length)throw Error('Asigna a todos los jugadores inscritos antes de generar el calendario.');
       const setup={...s,title:s.title.trim(),teams:random?shuffle(s.teams):s.teams};
       const games=await send({action:'new',setup},!publish);
       if(publish){discard();window.scrollTo(0,0);return;}
-      set(setup);show(games);move(3);
+      set(setup);show(games);move(4);
     }catch(e){warn((e as Error).message);}finally{wait(false);}
   }
   return <div className="org-card org-wizard">
-    <div className="mg-top"><small>Nuevo campeonato · Paso {step} de 3</small>
+    <div className="mg-top"><small>Nuevo campeonato · Paso {step} de 4</small>
       <div className="mg-actions"><button disabled={busy} onClick={close}>Salir y conservar</button>
       <button disabled={busy} onClick={()=>{if(confirm('¿Descartar el borrador de esta pestaña?'))discard();}}>Descartar</button></div>
     </div>
-    <div className="wizard-steps">{['Formato','Inscripción','Calendario'].map((v,i)=><span key={v} aria-current={i+1===step?'step':undefined}>{i+1} · {v}</span>)}</div>
+    <div className="wizard-steps">{['Torneo','Jugadores','Equipos','Fixture'].map((v,i)=><span key={v} aria-current={i+1===step?'step':undefined}>{i+1} · {v}</span>)}</div>
     {step===1&&<>
       <h2>Configura el campeonato</h2>
       <label>Nombre del campeonato<input maxLength={90} value={s.title} placeholder="Ej. Copa de verano" onChange={e=>change({title:e.target.value})}/></label>
@@ -99,11 +123,33 @@ export default function Nuevo({book,send,close}:{book:Book;send:Send;close:()=>v
       </div>
       <div className="org-box org-cover"><h2>{rounds} jornadas · {games} partidos de liga</h2>
         <div>{n%2?'Descansa un equipo por jornada. ':''}{n>=6?'Los dos primeros pasan a semifinales. El 3.º juega con el 6.º y el 4.º con el 5.º por los otros dos cupos.':'Semifinales entre el 1.º y el 4.º, y entre el 2.º y el 3.º.'} Los ganadores de semifinales juegan la final.</div></div>
-      <div className="mg-top"><p>El borrador se conserva en esta pestaña hasta cerrarla.</p><button className="mg-main" disabled={!s.title.trim()||!s.start||!s.time} onClick={()=>{resize(n);move(2);}}>Inscribir {n} equipos →</button></div>
+      <div className="mg-top"><p>El borrador se conserva en esta pestaña hasta cerrarla.</p><button className="mg-main" disabled={!s.title.trim()||!s.start||!s.time} onClick={()=>{resize(n);move(2);}}>Inscribir jugadores →</button></div>
     </>}
     {step===2&&<>
+      <h2>Jugadores del campeonato</h2>
+      <label>Escribe o pega un nombre completo por línea, sin dorsal
+        <textarea rows={7} value={s.pool||''} onChange={e=>change({pool:e.target.value})} placeholder={'Ana Pérez\nDaniel Rojas'}/></label>
+      <strong>{pool.length} de {n*12} cupos</strong>
+      <p>Puedes completar esta lista después. Los dorsales se asignan al formar los equipos.</p>
+      {book.JUGADORES.some((r,i)=>i&&r[1])&&<button onClick={()=>{
+        const names=book.JUGADORES.slice(1).filter(p=>p[1]&&p[5]!=='FALSE').map(p=>p[1]);
+        change({pool:[...new Set([...pool,...names])].join('\n')});
+      }}>Añadir los jugadores del torneo actual</button>}
+      <div className="mg-actions"><button onClick={()=>move(1)}>Atrás</button>
+        <button className="mg-main" onClick={checkNames}>Formar {n} equipos →</button></div>
+    </>}
+    {step===3&&<>
       <div className="mg-top"><h2>{s.teams.filter(t=>t.name.trim()).length} de {n} equipos</h2><button onClick={load}>Usar inscritos actuales</button></div>
       <details><summary>Pegar nombres de equipos</summary><textarea rows={4} placeholder="Un equipo por línea" value={list} onChange={e=>write(e.target.value)}/><button onClick={paste}>Completar campos vacíos</button></details>
+      {pool.length>0&&<div className="org-box">
+        <div className="mg-top"><h2>{pending.length} por asignar</h2>
+          {!!pending.length&&<button onClick={()=>distribute(pending)}>Repartir por igual</button>}</div>
+        <p>Elige un equipo por jugador o reparte los pendientes por cantidad. Puedes cambiar los dorsales en cada nómina. Al quitar un nombre de la nómina vuelve a esta lista.</p>
+        <div className="org-grid">{pending.map(player=><label key={player}>{player}
+          <select value="" onChange={e=>{if(e.target.value!=='')distribute([player],+e.target.value);}}>
+            <option value="">Elegir equipo</option>{s.teams.map((t,j)=><option key={j} value={j}>{t.name||'Equipo '+(j+1)}</option>)}
+          </select></label>)}</div>
+      </div>}
       <p>Puedes inscribir jugadores ahora o más adelante. Usa los dorsales 0, 00 o del 1 al 99.</p>
       {s.teams.map((t,i)=><div className="org-entry" key={i} style={{borderLeftColor:t.color}}>
         <b>{i+1}</b><label>Equipo<input value={t.name} onChange={e=>edit(i,{name:e.target.value})}/></label>
@@ -112,12 +158,12 @@ export default function Nuevo({book,send,close}:{book:Book;send:Send;close:()=>v
         <details><summary>Nómina · {t.players.split('\n').filter(v=>v.trim()).length} jugadores</summary>
           <Roster name={t.name} value={t.players} onChange={players=>edit(i,{players})}/></details>
       </div>)}
-      <div className="mg-actions"><button onClick={()=>move(1)}>Atrás</button><button disabled={busy} onClick={()=>draw(false)}>Usar este orden</button>
+      <div className="mg-actions"><button onClick={()=>move(2)}>Atrás</button><button disabled={busy} onClick={()=>draw(false)}>Usar este orden</button>
       <button disabled={busy} className="mg-main" onClick={()=>draw(true)}>Sortear calendario →</button></div>
     </>}
-    {step===3&&<><h2>{s.title} · Vista previa</h2>
+    {step===4&&<><h2>{s.title} · Vista previa</h2>
       <p>{n} equipos · {games} partidos de liga y {preview.length-games} de eliminación. Al confirmar, este campeonato quedará en Torneos guardados.</p>
-      <div className="mg-actions"><button disabled={busy} onClick={()=>move(2)}>Editar inscritos</button><button disabled={busy} onClick={()=>draw(true)}>Repetir sorteo</button>
+      <div className="mg-actions"><button disabled={busy} onClick={()=>move(3)}>Editar inscritos</button><button disabled={busy} onClick={()=>draw(true)}>Repetir sorteo</button>
         <button disabled={busy} className="mg-main" onClick={()=>draw(false,true)}>Publicar campeonato</button></div>
       <div className="org-preview">{preview.map((m,i)=>{
         const rest=n%2&&i<games&&(i+1)%Math.floor(n/2)===0?s.teams.find(t=>!preview.slice(i+1-Math.floor(n/2),i+1).some(g=>[g.home,g.away].includes(t.name.trim()))):null;

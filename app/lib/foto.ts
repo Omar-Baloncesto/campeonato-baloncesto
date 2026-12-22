@@ -24,12 +24,13 @@ export function decodePhoto(value:unknown):Lectura{
 const key=(s:string)=>norm(s).replace(/[\s.-]/g,'');
 export const tokens=(s:string)=>s.trim().split(/[\s,;]+/).filter(Boolean);
 export const photoGames=(b:Book)=>matches(b).map(m=>({...m,id:m.key||'KO-'+m.index}));
-function day(s:string){
+export function day(s:string){
   const d=s.replace(/[.-]/g,'/').split('/');
   if(d.length!==3||d.some(t=>!/^\d+$/.test(t)))return '';
   if(d[0].length===4)d.reverse();
   if(d[2].length===2)d[2]='20'+d[2];
-  return toISO(d.join('/'));
+  const iso=toISO(d.join('/'));
+  return isFinite(Date.parse(iso))&&new Date(iso).toISOString().slice(0,10)===iso?iso:'';
 }
 export function identify(b:Book,f:Lectura){
   const date=day(f.fecha),code=key(f.juego);
@@ -39,8 +40,16 @@ export function identify(b:Book,f:Lectura){
     [m.home,m.away].map(key).sort().join('|')===f.lados.map(s=>key(s.equipo)).sort().join('|'));
   return games.length===1?games[0]:undefined;
 }
+export function distinctGame(b:Book,id:string){
+  const games=photoGames(b),m=games.find(g=>g.id===id);
+  if(!m||m.blocked||!day(m.date))throw Error('Selecciona un partido con fecha y equipos definidos.');
+  const other=games.find(g=>g.id!==id&&!g.blocked&&day(g.date)===day(m.date)&&
+    [g.home,g.away].map(key).sort().join('|')===[m.home,m.away].map(key).sort().join('|'));
+  if(other)throw Error('Los mismos equipos aparecen el mismo día en '+other.id+' y '+id+'. Corrige la fecha en Fixture.');
+  return m;
+}
 export function canScan(b:Book,id:string){
-  const m=photoGames(b).find(x=>x.id===id);
+  const m=distinctGame(b,id);
   if(!m||m.blocked)throw Error('El encuentro aún no está programado o está anulado.');
   if(m.done||m.absent||b.__torneo?.slice(1).some(r=>r[0]===id))
     throw Error(id+' ya tiene un resultado. La foto no puede reemplazarlo.');
@@ -82,6 +91,8 @@ function side(b:Book,s:FotoLado,team:string){
 export function fromPhoto(b:Book,f:Lectura,id:string,reverse=false,preview=false):Planilla{
   const m=preview?photoGames(b).find(x=>x.id===id):canScan(b,id);
   if(!m||m.blocked)throw Error('Selecciona un encuentro programado.');
+  if(identify(b,f)?.id!==id||inverted(f,m.home)!==reverse)
+    throw Error('La fecha, los equipos o el número no coinciden con este partido. Revisa la foto y el Fixture.');
   const lados=[m.home,m.away].map((team,i)=>side(b,f.lados[reverse?1-i:i],team));
   const normal=lados.map(l=>l.periodos.slice(0,4).reduce((a,x)=>a+Number(x),0));
   if(normal[0]!==normal[1]&&lados.some(l=>+l.periodos[4]))throw Error('Revisa la prórroga. No hay empate al cuarto periodo.');

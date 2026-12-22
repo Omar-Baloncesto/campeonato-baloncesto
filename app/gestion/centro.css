@@ -49,3 +49,5 @@
 .management .org-rank span{white-space:normal;text-align:right}
 .management .org-entry details{min-width:0}
 @media(max-width:480px){.wizard-steps span{font-size:11px}.org-wizard .org-grid{grid-template-columns:1fr}.org-wizard input{min-width:0}.org-entry label:first-of-type{flex-basis:75%}}
+
+.management .wizard-steps{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.management .org-wizard{grid-template-columns:minmax(0,1fr)}.management .org-wizard select{min-width:0}

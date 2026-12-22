@@ -7,6 +7,10 @@ import PlanillaPartido from './PlanillaPartido';
 import type {Planilla} from '../lib/planilla';
 import './gestion.css';
 import {daysIn} from '../lib/competencia';
+import Participantes from './Participantes';
+import {gameRows,openSheet} from '../lib/formato';
+import {papel} from '../lib/papel';
+import Cancha from '../planilla/Cancha';
 import Centro from './Centro';
 import Guardados from './Guardados';
 import type {Archive} from '../lib/competencia';
@@ -36,7 +40,14 @@ function calculated(section:string,index:number,row:string[],days:number){
     default:return [];
   }
 }
+const steps=[['torneo','Torneo'],['jugadores','Jugadores'],['equipos','Equipos'],['fixture','Fixture'],['planilla','Planilla'],['pdf','PDF']];
 export default function Gestion(){
+  const [view,viewAs]=useState('torneo');
+  const [sheetId,selectSheet]=useState('');
+  function navigate(key:string){
+    viewAs(key);tab(false);setSection(key==='equipos'?'EQUIPOS':key==='jugadores'?'JUGADORES':'FIXTURE');
+    setPage(0);setSearch('');selectSheet('');
+  }
   const [advanced,advancedMode]=useState(false);
   const [history,showHistory]=useState(false);
   const [game,chooseGame]=useState('');
@@ -51,6 +62,13 @@ export default function Gestion(){
   const modal=useRef<HTMLDialogElement>(null);
   useEffect(()=>{
     let active=true;
+    const target=new URLSearchParams(location.search).get('vista');
+    if(target&&steps.some(s=>s[0]===target))queueMicrotask(()=>{
+      if(!active)return;
+      navigate(target);
+      const id=new URLSearchParams(location.search).get('partido');
+      if(target==='planilla'&&id)selectSheet(id);
+    });
     call().then(data=>{if(active)setState(data);}).catch(()=>{});
     return ()=>{active=false;};
   },[]);
@@ -77,7 +95,7 @@ export default function Gestion(){
     run(async()=>{
       const versions=Object.fromEntries(state.sections.map(s=>[s.name,s.version]));
       await call('PATCH',{edit:{action,id,revision},versions});
-      setState(await call());tab(action!=='restore');
+      setState(await call());if(action==='restore')navigate('torneo');else tab(true);
       setInfo('«'+title+'» '+({archive:'guardado en el historial.',restore:'publicado.',trash:'en la papelera.',trashPublished:'en la papelera.',undo:'recuperado en el historial.'})[action]);
     });
   }
@@ -86,19 +104,26 @@ export default function Gestion(){
     setBusy(true);setInfo('');setError('');
     try{
       const versions=Object.fromEntries(state!.sections.map(s=>[s.name,s.version]));
-      const edit={planilla};
+      const existing=games.find(r=>r[0]===planilla.partido);
+      const edit={planilla,correccion:!!(existing&&(+existing[7]||+existing[8]))};
       const {affected}=await call('PATCH',{edit,versions,preview:true}) as {affected:string[]};
       if(!affected.length){advancedMode(false);chooseGame('');setInfo('El partido ya estaba procesado.');return;}
       if(!window.confirm(description+'\n\nSe actualizará la planilla y se reemplazarán los datos de este partido en '+affected.map(k=>sections[k]?.label||'historial').join(', ')+'. ¿Confirmas?'))return;
       await call('PATCH',{edit,versions});
-      setState(await call());advancedMode(false);chooseGame('');setInfo('Partido procesado. '+description);window.scrollTo(0,0);
+      setState(await call());navigate('planilla');selectSheet(planilla.partido);setInfo('Partido procesado. '+description);window.scrollTo(0,0);
     }finally{setBusy(false);}
   }
+  const book=Object.fromEntries((state?.sections||[]).map(t=>[t.name,t.rows]));
+  const games=state&&!empty?gameRows(book).filter(m=>!m[10]&&!m[11]):[];
+  const sheet=games.find(r=>r[0]===sheetId)||games.find(r=>r[0]===book.PLANILLA?.[3]?.[4])||games.find(r=>!(+r[7]||+r[8]))||games.at(-1);
+  const openGame=(id:string)=>{chooseGame(id);setSection('PLANILLA');advancedMode(true);setInfo('');setError('');window.scrollTo(0,0);};
   const rows=selected?.rows||[];
   const meta=sections[section];
   const days=daysIn(state?.sections.find(s=>s.name==='EstadisticasJugadores')?.rows||[]);
-  const guarded=['FIXTURE','ListaEquipos','TablaPosiciones','PuntosJugadores','EquiposEmpatados'].includes(section);
-  const fields=section==='AsistenciasJugadores'?['Jugador',...Array.from({length:days},(_,i)=>'Jornada '+(i+1)),'Total','Jugados','Fracción','%']:meta.fields;
+  const guarded=['PLANILLA','EQUIPOS','JUGADORES','FIXTURE','ListaEquipos','TablaPosiciones','PuntosJugadores','EquiposEmpatados'].includes(section);
+  const fields=section==='EQUIPOS'?['Identificador','Nombre del equipo','Ciudad','Nombre del color','Activo','Color de la camiseta']:
+    section==='JUGADORES'?['Identificador','Nombre y apellido','Equipo','Dorsal','Posición','Activo']:
+    section==='AsistenciasJugadores'?['Jugador',...Array.from({length:days},(_,i)=>'Jornada '+(i+1)),'Total','Jugados','Fracción','%']:meta.fields;
   const width=Math.max(section==='EstadisticasJugadores'?3*days+5:section==='AsistenciasJugadores'?days+5:meta.width,...rows.map(r=>r.length));
   const titles=Array.from({length:width},(_,i)=>fields?.[i]||rows[meta.header-1]?.[i]||column(i));
   const automatic=draft?.row?calculated(section,draft.index,draft.row,days):[];
@@ -128,22 +153,24 @@ export default function Gestion(){
   if(state&&advanced&&section==='PLANILLA'&&game)return <div className={'management '+sport}>
     <PlanillaPartido initialGame={game} book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))}
       busy={busy} process={processMatch} onExit={photo=>{
-        chooseGame('');advancedMode(false);setInfo('');setError('');
-        requestAnimationFrame(()=>{document.querySelector(photo?'.management .photo':'.management .org-board')?.scrollIntoView({block:'start'});});
+        navigate(photo?'planilla':'fixture');
       }}/>
   </div>;
   return <div className={'management '+sport}>
     <div className="mg-top">
       <div><small>Administración · {sport}</small><h1>Gestión del campeonato</h1></div>
       {state&&<div className="mg-actions">
-        <button disabled={busy||history||empty} onClick={()=>{advancedMode(!advanced);setInfo('');setError('');chooseGame('');}}>{advanced?'Volver al campeonato':'Opciones avanzadas'}</button>
+        <button disabled={busy||history||empty} onClick={()=>{if(advanced)navigate(view);else{advancedMode(true);setInfo('');setError('');chooseGame('');}}}>{advanced?'Volver al campeonato':'Opciones avanzadas'}</button>
         <button onClick={()=>run(async()=>{setState(await call());setInfo('Datos actualizados.');})} disabled={busy}>Actualizar</button>
         <button disabled={busy} onClick={()=>run(async()=>{await call('DELETE');setState(null);showHistory(false);advancedMode(false);setSearch('');setPage(0);})}>Cerrar sesión</button>
       </div>}
     </div>
     {state&&<nav className="tg-tabs" aria-label="Administrar campeonatos">
-      <button disabled={busy} aria-pressed={!history} onClick={()=>tab(false)}>Campeonato actual<span>{empty?'Crear campeonato':'Publicado'}</span></button>
+      <button disabled={busy} aria-pressed={!history} onClick={()=>navigate('torneo')}>Campeonato actual<span>{empty?'Crear campeonato':'Publicado'}</span></button>
       <button disabled={busy} aria-pressed={history} onClick={()=>tab(true)}>Torneos guardados<span>{editions.filter(a=>!a.trash).length} en total · Papelera</span></button>
+    </nav>}
+    {state&&!history&&!advanced&&!empty&&<nav className="work-steps" aria-label="Pasos del campeonato">
+      {steps.map(([key,label],i)=><button key={key} disabled={busy} onClick={()=>navigate(key)} aria-pressed={view===key}><span>{i+1}</span>{label}</button>)}
     </nav>}
     {error&&!draft&&<p role="alert">{error}</p>}
     {info&&<p role="status">{info}</p>}
@@ -155,29 +182,46 @@ export default function Gestion(){
       <label>Clave de administración<input type="password" autoComplete="current-password" name="password" required/></label>
       <button className="mg-main" disabled={busy}>{busy?'Consultando…':'Entrar'}</button>
     </form>:history?<Guardados published={editions.filter(a=>a.active)} archives={editions.filter(a=>!a.active)} busy={busy} open={()=>tab(false)} manage={manage}/>:!advanced||empty?<>
-    {!empty&&<FotoPartido key={editions.find(a=>a.active)?.id} busy={busy} lock={setBusy} book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))} save={async planilla=>{
+    {!empty&&['jugadores','equipos'].includes(view)&&<Participantes key={view} book={book} teams={view==='equipos'} busy={busy} open={open}
+      add={async(team,players)=>{
+        setBusy(true);setInfo('');setError('');
+        try{
+          await call('PATCH',{edit:{action:'roster',team,players},versions:Object.fromEntries(state.sections.map(s=>[s.name,s.version]))});
+          setState(await call());setInfo('Nómina guardada.');
+        }catch(e){setError(message(e));throw e;}finally{setBusy(false);}
+      }}/>}
+    {!empty&&view==='planilla'&&<FotoPartido key={editions.find(a=>a.active)?.id} busy={busy} lock={setBusy} book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))} save={async(planilla,lectura)=>{
       const versions=Object.fromEntries(state.sections.map(s=>[s.name,s.version]));
-      await call('PATCH',{edit:{planilla,foto:true},versions});
+      await call('PATCH',{edit:{partido:planilla.partido,foto:true,lectura,edicion:book.__torneo[0][0]},versions});
+      selectSheet(planilla.partido);
       setInfo('');setError('');
       try{setState(await call());}catch{setInfo('Resultado guardado. Actualiza la pantalla para ver los cambios.');}
     }}/>}
-    <Archivo pdfs={(state as State&{pdfs:Pdf[]|null}).pdfs} busy={busy} exportar={()=>run(async()=>{
+    {!empty&&view==='planilla'&&sheet&&<section className="org org-card">
+      <div className="mg-top"><h2>Planillas del campeonato</h2>
+        <button className="mg-main" onClick={()=>openGame(sheet[0])}>{+sheet[7]||+sheet[8]?'Ver o corregir':'Llenar a mano'}</button></div>
+      <label>Partido y fecha<select value={sheet[0]} onChange={e=>selectSheet(e.target.value)}>
+        {games.map(m=><option key={m[0]} value={m[0]}>{m[0]} · {m[5]} · {m[2]} vs. {m[4]} · {+m[7]||+m[8]?m[7]+' – '+m[8]:'Pendiente'}</option>)}
+      </select></label>
+      <Cancha paper={papel(book,sheet,openSheet(book,sheet))}/>
+    </section>}
+    {(view==='pdf'||empty)&&<Archivo pdfs={(state as State&{pdfs:Pdf[]|null}).pdfs} busy={busy} exportar={()=>run(async()=>{
       await call('PATCH',{archivar:true});setState(await call());
-    })}/>
-    <Centro key={editions.find(a=>a.active)?.id||'vacio'}
+    })}/>}
+    {(empty||view==='torneo'||view==='fixture')&&<Centro view={view} key={view+'-'+(editions.find(a=>a.active)?.id||'vacio')}
       book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))}
-      planilla={id=>{chooseGame(id);setSection('PLANILLA');advancedMode(true);setInfo('');setError('');window.scrollTo(0,0);}}
+      planilla={openGame}
       send={async(edit,preview=false)=>{
         const versions=Object.fromEntries(state.sections.map(t=>[t.name,t.version]));
         const response=await call('PATCH',{edit,versions,preview});
         if(!preview)setState(await call());
         return response.matches||[];
-      }}/></>:<div className="mg-layout">
+      }}/> }</>:<div className="mg-layout">
       <aside>{Object.entries(sections).map(([key,tab])=><button key={key} aria-pressed={section===key}
         onClick={()=>{setPage(0);setSection(key);setSearch('');setInfo('');setError('');}}>{tab.label}</button>)}</aside>
       <section>
         <div className="mg-top"><h2>{meta.label}</h2>
-          {guarded?<button onClick={()=>advancedMode(false)}>Gestionar partidos</button>:<button className="mg-main" onClick={()=>open(rows.length)}>+ Añadir registro</button>}
+          {guarded?<button onClick={()=>navigate(section==='JUGADORES'?'jugadores':section==='EQUIPOS'?'equipos':section==='PLANILLA'?'planilla':'fixture')}>Abrir edición</button>:<button className="mg-main" onClick={()=>open(rows.length)}>+ Añadir registro</button>}
         </div>
         {section==='PLANILLA'&&<PlanillaPartido initialGame={game} key={state.sections.map(t=>t.version).join('-')} book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))} busy={busy} process={processMatch}/>}
         <input aria-label="Buscar" placeholder="Buscar en esta sección" type="search" value={search}
@@ -202,15 +246,23 @@ export default function Gestion(){
       {draft?.row&&<form onSubmit={e=>{e.preventDefault();run(()=>save(draft));}}>
         <div className="mg-top"><h2>{meta.label}</h2><span>Fila {draft.index+1}</span></div>
         {automatic.length>0&&<p className="mg-hint">Los campos grises se calculan al guardar.</p>}
-        <div className="mg-fields">{titles.map((title,i)=><label key={i}>
+        <div className="mg-fields">{titles.map((title,i)=>!advanced&&['EQUIPOS','JUGADORES'].includes(section)&&(i===0||i>=6)?null:<label key={i}>
           {column(i)===title?'Columna '+title:column(i)+' · '+title}
-          <input readOnly={automatic.includes(i)} disabled={busy} value={draft.row?.[i]||''} maxLength={3000} onChange={e=>{
+          {section==='JUGADORES'&&i===2?<select value={draft.row?.[2]||''} onChange={e=>{
+            const row=[...draft.row!];row[2]=e.target.value;setDraft({...draft,row});
+          }}>{book.EQUIPOS.slice(1).filter(t=>t[1]).map(t=><option key={t[0]} value={t[0]}>{t[1]}</option>)}</select>:
+          (section==='JUGADORES'&&i===5||section==='EQUIPOS'&&i===4)?<select value={draft.row?.[i]||'TRUE'} onChange={e=>{
             const row=[...draft.row!];row[i]=e.target.value;setDraft({...draft,row});
-          }}/>
+          }}><option value="TRUE">Sí</option><option value="FALSE">No</option></select>:
+          <input type={section==='EQUIPOS'&&i===5?'color':'text'} readOnly={automatic.includes(i)||(['EQUIPOS','JUGADORES'].includes(section)&&i===0)} disabled={busy} value={draft.row?.[i]||''} maxLength={3000} onChange={e=>{
+            const row=[...draft.row!];row[i]=e.target.value;
+            if(section==='EQUIPOS'&&i===5&&row[3]?.startsWith('#'))row[3]=e.target.value;
+            setDraft({...draft,row});
+          }}/> }
         </label>)}</div>
         {error&&<p role="alert">{error}</p>}
         <div className="mg-actions">
-          {draft.index<rows.length&&<button className="mg-delete" type="button" disabled={busy}
+          {!['EQUIPOS','JUGADORES'].includes(section)&&draft.index<rows.length&&<button className="mg-delete" type="button" disabled={busy}
             onClick={()=>run(()=>save({...draft,row:null}))}>Vaciar fila</button>}
           <button type="button" disabled={busy} onClick={close}>Cancelar</button>
           <button className="mg-main" disabled={busy}>{busy?'Validando…':'Guardar'}</button>

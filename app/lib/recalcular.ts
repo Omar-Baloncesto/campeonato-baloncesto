@@ -1,4 +1,5 @@
-import {change,numbers,rename,type Book,type Edit} from './gestion-model';
+import {participante} from './inscritos';
+import {change,numbers,type Book,type Edit} from './gestion-model';
 import {procesar,type Planilla} from './planilla';
 
 import {daysIn,disqualified} from './competencia';
@@ -140,10 +141,9 @@ export function apply(book:Book,edit:Edit & {planilla?:Planilla}){
   const days=daysIn(book.EstadisticasJugadores);
   if(['FIXTURE','ListaEquipos','TablaPosiciones','PuntosJugadores','EquiposEmpatados'].includes(s))throw Error('Para proteger los cruces y parciales, edita el partido desde el campeonato.');
   const before=change(book,edit),r=book[s][i];
-  if((s==='EQUIPOS'||s==='JUGADORES')&&i>0) {
-    if(before[1]&&!r[1])throw Error('Para conservar el historial, cambia Activo a FALSE.');
-    if(r[1]&&before[1]!==r[1]&&book[s].some((v,j)=>j!==i&&v[1]===r[1]))throw Error('El nombre ya está en uso.');
-    rename(book,before[1],r[1]);
+  if(s==='EQUIPOS'||s==='JUGADORES'){
+    participante(book,s,i,before,r);
+    if(s==='JUGADORES')stats(book);
   }
   if(s==='EstadisticasJugadores'||s==='AsistenciasJugadores'){
     if(r[0]&&!r[0].startsWith('Equipo:')&&r[0]!=='Jugador') {

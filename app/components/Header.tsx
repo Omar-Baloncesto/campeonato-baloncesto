@@ -1,11 +1,15 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import {usePathname} from 'next/navigation';
 import Link from 'next/link';
 import { APP_CONFIG } from '../lib/constants';
 import ThemeToggle from './ThemeToggle';
 
 export default function Header({suffix=''}:{suffix?:string}) {
+  const path=usePathname();
+  const views:Record<string,string>={'/jugadores':'jugadores','/fixture':'fixture','/planilla':'planilla','/lista-equipos':'fixture','/posiciones':'fixture','/bracket':'fixture','/estadistica-jugadores':'planilla','/asistencias':'planilla','/estadisticas':'planilla','/estadisticas-equipos':'planilla'};
+  const view=views[path];
   const [compact, setCompact] = useState(false);
 
   useEffect(() => {
@@ -44,7 +48,7 @@ export default function Header({suffix=''}:{suffix?:string}) {
           </div>
         </Link>
 
-        <a className="text-gold text-sm px-2 py-2 font-semibold mr-12 md:mr-0" href="/gestion">Organizar</a>
+        <a className="text-gold text-sm px-2 py-2 font-semibold mr-12 md:mr-0" href={view?'/gestion?vista='+view:'/gestion'}>Organizar</a>
         <div className="hidden md:flex items-center">
           <ThemeToggle />
         </div>

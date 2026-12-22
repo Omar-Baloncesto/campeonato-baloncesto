@@ -14,7 +14,7 @@ export default function Navigation() {
       aria-label="Navegacion principal"
       className="hidden md:block nav-bg backdrop-blur-sm border-b border-border-light overflow-x-auto"
     >
-      <div className="flex gap-0.5 px-3 md:px-5 py-0.5 min-w-max">
+      <div className="flex flex-wrap justify-center gap-0.5 px-2 py-1">
         {NAV_ITEMS.map((item) => {
           const isActive = pathname === item.href;
           return (
@@ -22,7 +22,7 @@ export default function Navigation() {
               key={item.href}
               href={item.href+suffix}
               className={`
-                relative px-3 py-2.5 text-[13px] whitespace-nowrap rounded-t-lg
+                relative px-2 py-2 text-[13px] whitespace-nowrap rounded-t-lg
                 flex items-center gap-1.5 transition-all duration-200
                 ${isActive
                   ? 'text-gold font-semibold'

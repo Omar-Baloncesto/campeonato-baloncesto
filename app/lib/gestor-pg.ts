@@ -52,6 +52,10 @@ export async function queryTorneo<T>(name:string,args:Record<string,unknown>):Pr
       where libro#>>'{__torneo,0,0}'<>(select id from actual) and ($1::boolean or not papelera))
   select coalesce(jsonb_agg(jsonb_build_object('id',id,'title',titulo,'mode',modalidad,'revision',revision,'trash',papelera,'active',activo,'date',fecha)
     order by activo desc,fecha desc,id),'[]'::jsonb) as valor from lista`,[args.admin===true]],
+    hoja:[`with actual as (select datos#>>'{0,0}' as id from campeonato.secciones where nombre='__torneo')
+      select case when $1::text is null or id=$1 then
+        (select jsonb_object_agg(nombre,datos) from campeonato.secciones where nombre<>'Visitas' and id<>'vacio')
+      else (select libro from campeonato.ediciones where libro#>>'{__torneo,0,0}'=$1 and not papelera) end as valor from actual`,[args.id]],
     consulta:[`with actual as (select datos#>>'{0,0}' as id from campeonato.secciones where nombre='__torneo')
   select (case when $1::text is null or $1=id then
      (select datos from campeonato.secciones where nombre=$2::text and id<>'vacio')

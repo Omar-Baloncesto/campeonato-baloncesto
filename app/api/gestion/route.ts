@@ -6,7 +6,8 @@ import {randomUUID} from 'node:crypto';
 import {start,matches,result,sync,addPlayers,playoffSheet} from '../../lib/formato';
 import {archiveIndex,archiveNext,getPdf} from '../../lib/archivo';
 import {readImage} from './vision';
-import {canScan} from '../../lib/foto';
+import {decodePhoto,fromPhoto,distinctGame,inverted,canScan} from '../../lib/foto';
+import {partidoActual,leerPlanilla} from '../../lib/planilla';
 import {apply,positions} from '../../lib/recalcular';
 
 export const maxDuration=110;
@@ -36,6 +37,7 @@ const denied=()=>fail('Inicia sesión para administrar el campeonato.',401);
 // Leer la fotografía es una operación de solo lectura. La escritura usa PATCH y control de versiones.
 export async function PUT(req:NextRequest){
   if(!authorized(req)||!sameOrigin(req))return denied();
+  if(req.headers.get('x-vision')!=='confirmado')return fail('Para no consumir créditos, importa la lectura de Dot.');
   const limit=3500000;
   if(req.headers.get('content-type')!=='image/jpeg'||Number(req.headers.get('content-length'))>limit)
     return fail('Usa una fotografía JPG de hasta 3,5 MB.',413);
@@ -95,9 +97,30 @@ export async function PATCH(req:NextRequest){
       if(JSON.stringify(row)===JSON.stringify(prev))return json({ok:true,affected:[]});
     }
     try{
-      if(input.edit.foto)canScan(book,input.edit.planilla?.partido);
+      if(section==='PLANILLA')throw Error('Abre Planilla para corregir el acta y recalcular sus estadísticas.');
+      if(input.edit.foto){
+        if(input.edit.edicion!==book.__torneo[0][0])throw Error('El campeonato cambió. Abre la planilla del torneo publicado.');
+        const f=decodePhoto(input.edit.lectura),game=canScan(book,input.edit.partido);
+        input.edit.planilla=fromPhoto(book,f,game.id,inverted(f,game.home));
+      }
+      if(input.edit.planilla){
+        if(action||section)throw Error('Registra solo una planilla por vez.');
+        const target=distinctGame(book,input.edit.planilla.partido);
+        if(!input.edit.foto){
+          if(input.edit.correccion===true){
+            if(!target.done||target.absent)throw Error('Selecciona una planilla ya registrada para corregir.');
+          }else canScan(book,target.id);
+        }
+        const current=partidoActual(book);
+        if(current&&current[0]!==target.id&&(+current[7]||+current[8])&&!book.__torneo.slice(1).some(r=>r[0]===current[0]))
+          book.__torneo.push([current[0],JSON.stringify(leerPlanilla(book,current))]);
+      }
       if(action==='new')start(book,input.edit.setup,randomUUID());
-      else if(action==='draw'){
+      else if(action==='title'){
+        const title=input.edit.title;
+        if(typeof title!=='string'||!title.trim()||title.length>90)throw Error('Indica un nombre de hasta 90 caracteres.');
+        book.__torneo[0][1]=title.trim();
+      }else if(action==='draw'){
         if(!book.TablaPosiciones.some(r=>r[8]==='SORTEO PENDIENTE'))throw Error('No hay sorteos pendientes.');
         positions(book,true);sync(book);
       }else if(action==='score')result(book,input.edit.result);

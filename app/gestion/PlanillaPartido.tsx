@@ -1,4 +1,6 @@
 'use client';
+import Cancha from '../planilla/Cancha';
+import {papel} from '../lib/papel';
 import {useState} from 'react';
 import type {Book} from '../lib/gestion-model';
 import {gameRows,openSheet} from '../lib/formato';
@@ -46,7 +48,7 @@ export default function PlanillaPartido({book,busy,process,initialGame,onExit}:P
   return <div className="mg-card act">
     {onExit?<div className="mg-top">
       <button disabled={busy} onClick={()=>{if(leave())onExit(false);}}>← Partidos</button>
-      <button disabled={busy} onClick={()=>{if(leave())onExit(true);}}>Ir a la cámara</button>
+      <button disabled={busy} onClick={()=>{if(leave())onExit(true);}}>Planilla desde Dot</button>
     </div>:<label>Buscar otra planilla
       <select disabled={busy} value={data?.partido||''} onChange={e=>select(matches.find(m=>m[0]===e.target.value))}>
         <option value="">Selecciona un partido</option>
@@ -74,6 +76,9 @@ export default function PlanillaPartido({book,busy,process,initialGame,onExit}:P
         </table>
         {canEdit&&<p className="act-help">Partido guardado. Toca un equipo y luego el nombre de un jugador para ver sus canastas.</p>}
       </>}
+      <details className="sheet-details" key={game[0]}><summary>{writing?'Ver cómo queda la planilla':'Ver formato original de la planilla'}</summary>
+        <Cancha paper={papel(book,game,data,true,writing)}/>
+      </details>
       {game[0].startsWith('KO-')&&<p className="act-help">Este partido de eliminación se guarda aparte de los promedios de liga.</p>}
       {writing&&<div className="mg-top">
         <h2>{saved?'Corregir planilla':'Anotar a mano'}</h2>

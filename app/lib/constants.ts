@@ -160,18 +160,20 @@ export function isWhiteTeam(nameOrId: string): boolean {
 }
 
 export const NAV_ITEMS = [
-  { label: 'Equipos',              href: '/',                       icon: '🏀' },
-  { label: 'Posiciones',           href: '/posiciones',             icon: '🏆' },
-  { label: 'Fixture',              href: '/fixture',                icon: '🗓' },
-  { label: 'Jugadores',            href: '/jugadores',              icon: '👤' },
-  { label: 'Estadísticas',         href: '/estadisticas',           icon: '📊' },
-  { label: 'Estadísticas por Equipo', href: '/estadisticas-equipos',   icon: '📊' },
-  { label: 'Puntos de Jugadores',     href: '/estadistica-jugadores',  icon: '📋' },
-  { label: 'Asistencias',          href: '/asistencias',            icon: '📋' },
-  { label: 'Marcadores',           href: '/lista-equipos',          icon: '🏀' },
-  { label: 'Equipos Empatados',    href: '/equipos-empatados',      icon: '🤝' },
-  { label: 'Predicciones',         href: '/predicciones',           icon: '🎯' },
-  { label: 'Bracket',              href: '/bracket',                icon: '🏆' },
+  {label:'Torneo',href:'/torneo',icon:'🏆'},
+  {label:'Jugadores',href:'/jugadores',icon:'👤'},
+  {label:'Equipos',href:'/',icon:'🏀'},
+  {label:'Fixture',href:'/fixture',icon:'🗓'},
+  {label:'Predicciones',href:'/predicciones',icon:'🎯'},
+  {label:'Planilla',href:'/planilla',icon:'📝'},
+  {label:'Marcadores',href:'/lista-equipos',icon:'🏀'},
+  {label:'Posiciones',href:'/posiciones',icon:'🏆'},
+  {label:'Equipos empatados',href:'/equipos-empatados',icon:'🤝'},
+  {label:'Bracket',href:'/bracket',icon:'🏆'},
+  {label:'Asistencias',href:'/asistencias',icon:'📋'},
+  {label:'Puntos de jugadores',href:'/estadistica-jugadores',icon:'📋'},
+  {label:'Estadísticas por equipo',href:'/estadisticas-equipos',icon:'📊'},
+  {label:'Estadísticas',href:'/estadisticas',icon:'📊'},
 ];
 
 /**

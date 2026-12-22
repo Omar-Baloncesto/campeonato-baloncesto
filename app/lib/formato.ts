@@ -150,6 +150,9 @@ export function result(b:Book,x:Result){
   if(played&&m.blocked)throw Error('Faltan equipos por clasificar.');
   if(played&&!absence&&(totals[0]===totals[1]||p.some(r=>!r.some(Boolean))))throw Error('Completa los dos marcadores y el desempate.');
   const date=dateText(x.date);
+  if(!x.clear&&date&&m.home&&m.away&&matches(b).some(g=>!(g.index===x.index&&g.stage===x.stage)
+    &&toISO(g.date)===x.date&&[g.home,g.away].includes(m.home)&&[g.home,g.away].includes(m.away)))
+    throw Error('La ida y la vuelta de los mismos equipos deben tener fechas distintas.');
   if(league){
     const r=b.FIXTURE[x.index],list=records(b);
     const changed=totals.some((v,i)=>Number(v)!==Number(m.scores[i]))||absence!==m.absent||p.some((row,i)=>row.some((v,j)=>+v!==+m.points[i][j]));
@@ -182,7 +185,7 @@ export function result(b:Book,x:Result){
   }else{
     const t=b.TablaPosiciones;
     const key='KO-'+x.index;
-    if(x.clear)b.__torneo=b.__torneo.filter(row=>row[0]!==key);
+    if(x.clear){b.__torneo=b.__torneo.filter(row=>row[0]!==key);if(b.PLANILLA[3]?.[4]===key)b.PLANILLA=emptySheet();}
     else if(b.__torneo.some(row=>row[0]===key)&&p.some((row,i)=>row.some((v,j)=>+v!==+m.points[i][j])))
       throw Error('Ya hay una planilla. Corrige sus canastas o anula el partido.');
     t[9*Math.floor(x.index/9)+1][11]=date;t[x.index][18]=x.time;

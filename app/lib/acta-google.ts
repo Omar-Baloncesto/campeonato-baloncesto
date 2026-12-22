@@ -22,6 +22,10 @@ export function valuesForActa(data:string[][],sheet:Sheet){
   const put=(r:number,c:number,value=at(r,c))=>input.set(anchor(r,c),value?{stringValue:value}:{});
   for(const [r,c] of [...editable,[0,3],[0,24],[2,12],[2,18],[3,4],[64,26]])put(r,c);
   for(const side of [0,1]){
+    for(const [offset,title] of [[27,'Entrenador'],[28,'Asistente Entrenador']] as const){
+      const row=offset+24*side;
+      put(row,0,[title,at(row,4)].filter(Boolean).join(' · '));
+    }
     for(let i=0;i<160;i++)put(13+i%40,21+3*side+4*Math.floor(i/40));
     for(let i=0;i<5;i++){
       const col=28+5*side,v=at(55+i,col);
@@ -31,9 +35,10 @@ export function valuesForActa(data:string[][],sheet:Sheet){
     }
     // Las fórmulas originales siguen disponibles al cambiar de encuentro en Sheets.
     const first=15+side*24,team=side?'Y1':'D1';
+    for(let j=0;j<12;j++)put(first+j,14);
     for(const col of [2,13]){
       const letter=col===2?'B':'D';
-      const original='IFERROR(QUERY(JUGADORES!B2:D104;"select '+letter+' where C = " &INDEX(EQUIPOS!A2:A7; MATCH('+team+'; EQUIPOS!B2:B7; 0));0);"")';
+      const original='IFERROR(QUERY(JUGADORES!B2:D121;"select '+letter+' where C = " &INDEX(EQUIPOS!A2:A11; MATCH('+team+'; EQUIPOS!B2:B11; 0));0);"")';
       const roster=Array.from({length:12},(_,j)=>quote(at(first+j,col))).join(';');
       const formulaValue='=IF(AND($E$4='+quote(at(3,4))+';'+team+'='+quote(at(0,side?24:3))+');{'+roster+'};'+original+')';
       input.set(anchor(first,col),{formulaValue});
