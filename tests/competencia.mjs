@@ -231,3 +231,22 @@ test('Dot · preparar Compartir nunca envía, respeta equipos que solo aceptan a
   assert.equal(shareOptions({share,canShare:()=>{throw Error();}},file,'guía'),null);
   assert.equal(shareOptions({},file,'guía'),null);
 });
+
+test('Un nuevo campeonato empieza desde cero sin modificar el libro de la edición anterior',()=>{
+  const original=Object.fromEntries(Object.keys(sections).map(k=>[k,Array.from({length:4},()=>[])]));
+  const base={mode:'Equipos',title:'Edición anterior',start:'2027-01-01',time:'16:30',duration:75,days:7,limit:30,seconds:40,legs:1,size:4,
+    teams:Array.from({length:4},(_,i)=>({name:'Anterior '+i,partner:'',goal:20,city:'',category:'',players:'7 Jugador anterior '+i,color:'#222222'}))};
+  start(original,base,'edicion-anterior');
+  const first=matches(original)[0];
+  result(original,{stage:first.stage,index:first.index,date:toISO(first.date),time:require('../app/lib/competencia.ts').time24(first.time),points:[['10','2','3','2',''],['6','2','3','2','']],absent:''});
+  normalizeRows(original);sync(original);
+  assert.ok(matches(original).some(m=>m.done));
+  const before=structuredClone(original),draft=structuredClone(original);
+  start(draft,{...base,title:'Edición nueva',teams:base.teams.map((team,i)=>({...team,name:'Nuevo '+i,players:''}))},'edicion-nueva');
+  assert.deepEqual(original,before);
+  assert.equal(draft.__torneo[0][0],'edicion-nueva');
+  assert.ok(matches(draft).every(m=>!m.done));
+  assert.equal(draft.JUGADORES.length,1);
+  assert.ok(draft.PLANILLA.every(row=>row.every(value=>value==='')));
+  assert.ok(!JSON.stringify(draft).includes('Jugador anterior'));
+});

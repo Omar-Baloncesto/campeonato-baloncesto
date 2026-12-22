@@ -12,6 +12,7 @@ import {gameRows,openSheet} from '../lib/formato';
 import {papel} from '../lib/papel';
 import Cancha from '../planilla/Cancha';
 import Centro from './Centro';
+import Nuevo from './Nuevo';
 import Guardados from './Guardados';
 import type {Archive} from '../lib/competencia';
 import Archivo,{type Pdf} from './Archivo';
@@ -64,7 +65,7 @@ export default function Gestion(){
   useEffect(()=>{
     let active=true;
     const target=new URLSearchParams(location.search).get('vista');
-    if(target&&steps.some(s=>s[0]===target))queueMicrotask(()=>{
+    if(target&&(target==='nuevo'||steps.some(s=>s[0]===target)))queueMicrotask(()=>{
       if(!active)return;
       navigate(target);
       const id=new URLSearchParams(location.search).get('partido');
@@ -114,6 +115,16 @@ export default function Gestion(){
       setState(await call());navigate('planilla');selectSheet(planilla.partido);setInfo('Partido procesado. '+description);window.scrollTo(0,0);
     }finally{setBusy(false);}
   }
+  async function sendEdit(edit:object,preview=false){
+    if(!state)throw Error('Inicia sesión para administrar el campeonato.');
+    setBusy(true);setError('');setInfo('');
+    try{
+      const versions=Object.fromEntries(state.sections.map(s=>[s.name,s.version]));
+      const response=await call('PATCH',{edit,versions,preview});
+      if(!preview)setState(await call());
+      return response.matches||[];
+    }finally{setBusy(false);}
+  }
   const book=Object.fromEntries((state?.sections||[]).map(t=>[t.name,t.rows]));
   const games=state&&!empty?gameRows(book).filter(m=>!m[10]&&!m[11]):[];
   const sheet=games.find(r=>r[0]===sheetId)||games.find(r=>r[0]===book.PLANILLA?.[3]?.[4])||games.find(r=>!(+r[7]||+r[8]))||games.at(-1);
@@ -161,21 +172,22 @@ export default function Gestion(){
     <div className="mg-top">
       <div><small>Administración · {sport}</small><h1>Gestión del campeonato</h1></div>
       {state&&<div className="mg-actions">
-        <button disabled={busy||history||empty} onClick={()=>{if(advanced)navigate(view);else{advancedMode(true);setInfo('');setError('');chooseGame('');}}}>{advanced?'Volver al campeonato':'Opciones avanzadas'}</button>
+        <button disabled={busy||history||empty||view==='nuevo'} onClick={()=>{if(advanced)navigate(view);else{advancedMode(true);setInfo('');setError('');chooseGame('');}}}>{advanced?'Volver al campeonato':'Opciones avanzadas'}</button>
         <button onClick={()=>run(async()=>{setState(await call());setInfo('Datos actualizados.');})} disabled={busy}>Actualizar</button>
         <CambiarClave busy={busy} save={async values=>{
           setError('');setInfo('');
           await call('POST',values);
           setInfo('Clave actualizada. Las demás sesiones se cerraron.');
         }}/>
-        <button disabled={busy} onClick={()=>run(async()=>{await call('DELETE');setState(null);showHistory(false);advancedMode(false);setSearch('');setPage(0);})}>Cerrar sesión</button>
+        <button disabled={busy} onClick={()=>run(async()=>{await call('DELETE');setState(null);viewAs('torneo');showHistory(false);advancedMode(false);setSearch('');setPage(0);})}>Cerrar sesión</button>
       </div>}
     </div>
     {state&&<nav className="tg-tabs" aria-label="Administrar campeonatos">
-      <button disabled={busy} aria-pressed={!history} onClick={()=>navigate('torneo')}>Campeonato actual<span>{empty?'Crear campeonato':'Publicado'}</span></button>
-      <button disabled={busy} aria-pressed={history} onClick={()=>tab(true)}>Torneos guardados<span>{editions.filter(a=>!a.trash).length} en total · Papelera</span></button>
+      <button disabled={busy} aria-pressed={!history&&view!=='nuevo'} onClick={()=>navigate('torneo')}>Campeonato actual<span>{empty?'Sin publicar':'Publicado'}</span></button>
+      <button disabled={busy} aria-pressed={!history&&view==='nuevo'} onClick={()=>navigate('nuevo')}>Nuevo campeonato<span>Empezar desde cero</span></button>
+      <button disabled={busy} aria-pressed={history} onClick={()=>tab(true)}>Campeonatos guardados<span>{editions.filter(a=>!a.trash&&!a.active).length} archivados · Papelera</span></button>
     </nav>}
-    {state&&!history&&!advanced&&!empty&&<nav className="work-steps" aria-label="Pasos del campeonato">
+    {state&&!history&&!advanced&&!empty&&view!=='nuevo'&&<nav className="work-steps" aria-label="Pasos del campeonato">
       {steps.map(([key,label],i)=><button key={key} disabled={busy} onClick={()=>navigate(key)} aria-pressed={view===key}><span>{i+1}</span>{label}</button>)}
     </nav>}
     {error&&!draft&&<p role="alert">{error}</p>}
@@ -187,7 +199,8 @@ export default function Gestion(){
       <h2>Acceso del organizador</h2>
       <label>Clave de administración<input type="password" autoComplete="current-password" name="password" required/></label>
       <button className="mg-main" disabled={busy}>{busy?'Consultando…':'Entrar'}</button>
-    </form>:history?<Guardados published={editions.filter(a=>a.active)} archives={editions.filter(a=>!a.active)} busy={busy} open={()=>tab(false)} manage={manage}/>:!advanced||empty?<>
+    </form>:history?<Guardados published={editions.filter(a=>a.active)} archives={editions.filter(a=>!a.active)} busy={busy} open={()=>navigate('torneo')} manage={manage}/>:view==='nuevo'?<Nuevo
+      key={book.__torneo?.[0]?.[0]||'vacio'} book={book} send={sendEdit} close={()=>navigate('torneo')}/>:!advanced||empty?<>
     {!empty&&['jugadores','equipos'].includes(view)&&<Participantes key={view} book={book} teams={view==='equipos'} busy={busy} open={open}
       add={async(team,players)=>{
         setBusy(true);setInfo('');setError('');
@@ -216,13 +229,8 @@ export default function Gestion(){
     })}/>}
     {(empty||view==='torneo'||view==='fixture')&&<Centro view={view} key={view+'-'+(editions.find(a=>a.active)?.id||'vacio')}
       book={Object.fromEntries(state.sections.map(t=>[t.name,t.rows]))}
-      planilla={openGame}
-      send={async(edit,preview=false)=>{
-        const versions=Object.fromEntries(state.sections.map(t=>[t.name,t.version]));
-        const response=await call('PATCH',{edit,versions,preview});
-        if(!preview)setState(await call());
-        return response.matches||[];
-      }}/> }</>:<div className="mg-layout">
+      planilla={openGame} onNew={()=>navigate('nuevo')}
+      send={sendEdit}/> }</>:<div className="mg-layout">
       <aside>{Object.entries(sections).map(([key,tab])=><button key={key} aria-pressed={section===key}
         onClick={()=>{setPage(0);setSection(key);setSearch('');setInfo('');setError('');}}>{tab.label}</button>)}</aside>
       <section>

@@ -3,15 +3,14 @@ import {useState,useRef} from 'react';
 import {matches,champion,podium} from '../lib/formato';
 import {titleOf,modeOf,norm,toISO,time24,type Match,type Result} from '../lib/competencia';
 import {sport,type Book} from '../lib/gestion-model';
-import Nuevo,{type Send} from './Nuevo';
+import type {Send} from './Nuevo';
 import './centro.css';
 
 const pool=String(sport)==='billar';
 const id=(m:Match)=>m.stage+m.index;
-type Props={view:string;book:Book;send:Send;planilla?:(id:string)=>void};
-export default function Centro({view,book,send,planilla}:Props){
+type Props={view:string;book:Book;send:Send;planilla?:(id:string)=>void;onNew:()=>void};
+export default function Centro({view,book,send,planilla,onNew}:Props){
   const [name,rename]=useState(titleOf(book));
-  const [create,toggle]=useState(false);
   const [q,search]=useState(''),[stage,select]=useState(''),[status,filter]=useState('');
   const [error,warn]=useState(''),[notice,info]=useState('');
   const [busy,wait]=useState(false);
@@ -40,16 +39,15 @@ export default function Centro({view,book,send,planilla}:Props){
       info(selected.label+' · '+(clear?'Resultado anulado.':'Guardado.')+' Clasificación actualizada.');close();
     }catch(e){warn((e as Error).message);}finally{wait(false);}
   }
-  if(create)return <Nuevo book={book} send={send} close={()=>{reset();toggle(false);}}/>;
   if(empty)return <section className="org org-card">
     <h2>Sin campeonato publicado</h2>
-    <p>Crea uno nuevo o elige «Abrir y publicar» en Torneos guardados.</p>
-    <button className="mg-main" onClick={()=>toggle(true)}>+ Nuevo campeonato</button>
+    <p>Crea uno nuevo o elige «Abrir y publicar» en Campeonatos guardados.</p>
+    <button className="mg-main" onClick={onNew}>+ Nuevo campeonato</button>
   </section>;
   return <div className="org">
     {view!=='fixture'&&<div className="org-card org-cover">
       <div className="mg-top"><div><small>{modeOf(book)} · {win?'Finalizado':all.find(m=>!m.done&&!m.blocked)?.stage||'En curso'}</small><h2>{titleOf(book)}</h2></div>
-        <button disabled={busy} className="mg-main" onClick={()=>toggle(true)}>+ Nuevo campeonato</button></div>
+        <button disabled={busy} className="mg-main" onClick={onNew}>+ Nuevo campeonato</button></div>
       <div className="mg-top"><b>{win?'Campeón · '+win:'Progreso del torneo'}</b><span>{done} de {all.length} partidos</span></div>
       <p>Para empezar, crea el torneo, inscribe jugadores, forma equipos y revisa el calendario. Cada partido se registra en Planilla.</p>
       <details><summary>Editar nombre del campeonato</summary>

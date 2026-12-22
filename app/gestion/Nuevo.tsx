@@ -92,7 +92,7 @@ export default function Nuevo({book,send,close}:{book:Book;send:Send;close:()=>v
   }
   function discard(){try{sessionStorage.removeItem(key);}catch{} close();}
   async function draw(random:boolean,publish=false){
-    if(publish&&!confirm(book.__torneo[0][0]==='vacio'?'¿Guardar y publicar este campeonato?':'¿Guardar y publicar este campeonato? El actual quedará en Torneos guardados con sus resultados.'))return;
+    if(publish&&!confirm(book.__torneo[0][0]==='vacio'?'¿Guardar y publicar este campeonato?':'¿Guardar y publicar este campeonato? El actual quedará en Campeonatos guardados con todos sus resultados.'))return;
     wait(true);warn('');
     try{
       if(pending.length)throw Error('Asigna a todos los jugadores inscritos antes de generar el calendario.');
@@ -110,6 +110,7 @@ export default function Nuevo({book,send,close}:{book:Book;send:Send;close:()=>v
     <div className="wizard-steps">{['Torneo','Jugadores','Equipos','Fixture'].map((v,i)=><span key={v} aria-current={i+1===step?'step':undefined}>{i+1} · {v}</span>)}</div>
     {step===1&&<>
       <h2>Configura el campeonato</h2>
+      <p>{book.__torneo?.[0]?.[0]!=='vacio'?'El campeonato actual seguirá publicado mientras preparas este borrador. Al publicar el nuevo, el anterior quedará guardado íntegro en Campeonatos guardados.':'El nuevo campeonato se inicia desde cero.'}</p>
       <label>Nombre del campeonato<input maxLength={90} value={s.title} placeholder="Ej. Copa de verano" onChange={e=>change({title:e.target.value})}/></label>
       <fieldset><legend>¿Cuántos equipos juegan?</legend>
         <div className="team-count">{[4,5,6,7,8,9,10].map(k=><button key={k} aria-pressed={n===k} onClick={()=>resize(k)}>{k}</button>)}</div>
@@ -162,7 +163,7 @@ export default function Nuevo({book,send,close}:{book:Book;send:Send;close:()=>v
       <button disabled={busy} className="mg-main" onClick={()=>draw(true)}>Sortear calendario →</button></div>
     </>}
     {step===4&&<><h2>{s.title} · Vista previa</h2>
-      <p>{n} equipos · {games} partidos de liga y {preview.length-games} de eliminación. Al confirmar, este campeonato quedará en Torneos guardados.</p>
+      <p>{n} equipos · {games} partidos de liga y {preview.length-games} de eliminación. Al publicar, el nuevo campeonato quedará activo; el anterior, si existe, se archivará con todos sus datos.</p>
       <div className="mg-actions"><button disabled={busy} onClick={()=>move(3)}>Editar inscritos</button><button disabled={busy} onClick={()=>draw(true)}>Repetir sorteo</button>
         <button disabled={busy} className="mg-main" onClick={()=>draw(false,true)}>Publicar campeonato</button></div>
       <div className="org-preview">{preview.map((m,i)=>{

@@ -37,9 +37,9 @@ export default function Guardados({published,archives,busy,open,manage}:Props){
   }
   return <div className="org">
     <section className="org-card">
-      <h2>Torneos guardados</h2>
-      <p className={'tg-note'}>Cada torneo se guarda al publicarlo. Si publicas otro, el anterior queda archivado con todos sus resultados. «Consultar» abre el torneo sin cambiar el que ve el grupo.</p>
-      {!published.length&&!saved.length&&<p>Aún no hay torneos guardados.</p>}
+      <h2>Campeonatos guardados</h2>
+      <p className={'tg-note'}>Cada torneo se guarda al publicarlo. Si publicas otro, el anterior queda archivado con todos sus resultados. «Consultar» abre el torneo sin cambiar el que ve el grupo. Para retirarlo del historial usa «Borrar»: irá a la papelera y podrás recuperarlo.</p>
+      {!published.length&&!saved.length&&<p>Aún no hay campeonatos guardados.</p>}
       {published.map(a=>row(a,true))}
       {saved.map(a=>row(a,false))}
     </section>

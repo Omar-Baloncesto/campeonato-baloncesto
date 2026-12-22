@@ -16,7 +16,7 @@
 }
 
 .tg-view{display:inline-block;border-radius:9px;padding:10px 12px;font-weight:700;border:1px solid var(--m-line);min-height:44px}
-.management .tg-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:20px 0}
+.management .tg-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:20px 0}
 .management .tg-tabs button{min-height:58px;line-height:1.35;font-weight:750}
 .management .tg-tabs span{display:block;color:inherit;font-size:12px;margin-top:4px}
 .management .tg-row .mg-actions{justify-content:flex-start;gap:8px}
@@ -24,3 +24,8 @@
 .management .tg-row .mg-delete{color:var(--m-text);border-color:#db6363;margin-right:0}
 .management .tg-category .tg-public{color:#065341}
 .management .tg-category .tg-saved{color:#304b71}
+
+@media(max-width:520px){
+  .management .tg-tabs{grid-template-columns:1fr;}
+  .management .tg-tabs button{min-height:48px;text-align:left;}
+}
