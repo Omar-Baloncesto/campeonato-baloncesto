@@ -28,7 +28,7 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   const auth = request.headers.get('authorization') || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-  if (!verifyToken(token)) {
+  if (!await verifyToken(token)) {
     return NextResponse.json({ success: false, error: 'unauthorized' }, { status: 401 });
   }
 

@@ -15,6 +15,7 @@ import Centro from './Centro';
 import Guardados from './Guardados';
 import type {Archive} from '../lib/competencia';
 import Archivo,{type Pdf} from './Archivo';
+import CambiarClave from './CambiarClave';
 import FotoPartido from './FotoPartido';
 
 async function call(method='GET',body?:object) {
@@ -162,6 +163,11 @@ export default function Gestion(){
       {state&&<div className="mg-actions">
         <button disabled={busy||history||empty} onClick={()=>{if(advanced)navigate(view);else{advancedMode(true);setInfo('');setError('');chooseGame('');}}}>{advanced?'Volver al campeonato':'Opciones avanzadas'}</button>
         <button onClick={()=>run(async()=>{setState(await call());setInfo('Datos actualizados.');})} disabled={busy}>Actualizar</button>
+        <CambiarClave busy={busy} save={async values=>{
+          setError('');setInfo('');
+          await call('POST',values);
+          setInfo('Clave actualizada. Las demás sesiones se cerraron.');
+        }}/>
         <button disabled={busy} onClick={()=>run(async()=>{await call('DELETE');setState(null);showHistory(false);advancedMode(false);setSearch('');setPage(0);})}>Cerrar sesión</button>
       </div>}
     </div>

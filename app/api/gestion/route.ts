@@ -1,6 +1,6 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {revalidatePath} from 'next/cache';
-import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
+import {access,duration,invalidNewPassword,issue,rotate,validPassword,validSession} from '../../lib/admin-auth';
 import {connected,readState,sport,commit,rpc} from '../../lib/torneo-db';
 import {randomUUID} from 'node:crypto';
 import {start,matches,result,sync,addPlayers,playoffSheet} from '../../lib/formato';
@@ -12,20 +12,13 @@ import {apply,positions} from '../../lib/recalcular';
 
 export const maxDuration=110;
 const cookie='gestion_'+sport;
-const password=process.env.TORNEO_ADMIN_PASSWORD;
-const duration=60*60*6;
 const json=(body:object,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
 const fail=(message:string,status=400)=>json({error:message},status);
-function sign(text:string){
-  return createHmac('sha256',password||'').update(sport+'|'+text).digest('hex');
-}
-function safe(a:string,b:string){
-  const x=Buffer.from(a),y=Buffer.from(b);
-  return x.length===y.length&&timingSafeEqual(x,y);
-}
-function authorized(req:NextRequest){
-  const [expiry,nonce,sig]=req.cookies.get(cookie)?.value.split('.')||[];
-  return !!password&&password.length>=16&&Number(expiry)>Date.now()&&!!sig&&safe(sign(expiry+'.'+nonce),sig);
+async function authorized(req:NextRequest){
+  const token=req.cookies.get(cookie)?.value;
+  if(!token)return false;
+  const account=await access().catch(()=>null);
+  return !!account&&validSession(account,'gestion',token);
 }
 function sameOrigin(req:NextRequest){
   const origin=req.headers.get('origin');
@@ -36,7 +29,7 @@ function sameOrigin(req:NextRequest){
 const denied=()=>fail('Inicia sesión para administrar el campeonato.',401);
 // Leer la fotografía es una operación de solo lectura. La escritura usa PATCH y control de versiones.
 export async function PUT(req:NextRequest){
-  if(!authorized(req)||!sameOrigin(req))return denied();
+  if(!sameOrigin(req)||!await authorized(req))return denied();
   if(req.headers.get('x-vision')!=='confirmado')return fail('Para no consumir créditos, importa la lectura de Dot.');
   const limit=3500000;
   if(req.headers.get('content-type')!=='image/jpeg'||Number(req.headers.get('content-length'))>limit)
@@ -48,21 +41,31 @@ export async function PUT(req:NextRequest){
 }
 export async function POST(req:NextRequest){
   if(!sameOrigin(req))return denied();
-  if(!connected || !password || password.length<16)return fail('La administración aún no está configurada.',503);
+  if(!connected)return fail('La administración aún no está configurada.',503);
   const data=await req.json().catch(()=>null);
-  if(typeof data?.password!=='string'||!safe(sign('pass|'+password),sign('pass|'+data.password)))return fail('Clave incorrecta.',401);
-  const payload=(Date.now()+duration*1000)+'.'+randomBytes(16).toString('hex');
-  const res=json({ok:true});
-  res.cookies.set(cookie,payload+'.'+sign(payload),{secure:req.nextUrl.protocol==='https:'||req.headers.get('x-forwarded-proto')==='https',
-    httpOnly:true,sameSite:'strict',maxAge:duration,path:'/api/gestion'});
-  return res;
+  try{
+    let account=await access();
+    if(data?.action==='cambiarClave'){
+      if(!validSession(account,'gestion',req.cookies.get(cookie)?.value))return denied();
+      if(!await validPassword(account,data.actual))return fail('La clave actual es incorrecta.');
+      const message=invalidNewPassword(data.actual,data.nueva,data.repetida);
+      if(message)return fail(message);
+      const updated=await rotate(account,data.nueva);
+      if(!updated)return fail('La clave ya cambió en otra sesión. Vuelve a entrar.',409);
+      account=updated;
+    }else if(!await validPassword(account,data?.password))return fail('Clave incorrecta.',401);
+    const res=json({ok:true});
+    res.cookies.set(cookie,issue(account,'gestion'),{secure:req.nextUrl.protocol==='https:'||req.headers.get('x-forwarded-proto')==='https',
+      httpOnly:true,sameSite:'strict',maxAge:duration,path:'/api/gestion'});
+    return res;
+  }catch{return fail('No se pudo verificar el acceso. Inténtalo de nuevo.',503);}
 }
 export async function DELETE(req:NextRequest){
   if(!sameOrigin(req))return denied();
   const res=json({ok:true});res.cookies.set(cookie,'',{path:'/api/gestion',maxAge:0});return res;
 }
 export async function GET(req:NextRequest){
-  if(!authorized(req))return denied();
+  if(!await authorized(req))return denied();
   if(req.nextUrl.searchParams.get("sesion")==="1")return json({ok:true});
   try{
     const id=req.nextUrl.searchParams.get('pdf');
@@ -73,7 +76,7 @@ export async function GET(req:NextRequest){
   catch{return fail('No se pudo consultar el proyecto. Vuelve a intentarlo.',503);}
 }
 export async function PATCH(req:NextRequest){
-  if(!authorized(req)||!sameOrigin(req))return denied();
+  if(!sameOrigin(req)||!await authorized(req))return denied();
   const input=await req.json().catch(()=>null);
   if(input?.archivar===true){
     try{await archiveNext();return json({ok:true});}
